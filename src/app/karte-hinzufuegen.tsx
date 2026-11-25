@@ -18,7 +18,7 @@ export default function KarteHinzufuegenScreen() {
 
   useEffect(() => {
     supabase.from("cards")
-      .select("id,number,name_en,name_de,name_ja,name_ko,name_zh,sets(region),card_variants(id,finish,subtype,stamps,cardmarket_product_id,asia_product)")
+      .select("id,number,name_en,name_de,name_ja,name_ko,name_zh,sets(region),card_variants(id,finish,subtype,stamps,cardmarket_product_id,cm_version,asia_product)")
       .eq("id", id).single().then(({ data }) => setCard(data));
   }, [id]);
 

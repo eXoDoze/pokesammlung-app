@@ -44,7 +44,7 @@ export default function CardScreen() {
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from("cards")
-        .select("id,number,level,name_en,name_de,name_ja,name_ko,name_zh,rarity,image_url,set_id,cardmarket_url,sets(name_en,name_de,name_ja,name_ko,name_zh,region),card_variants(id,finish,subtype,stamps,cardmarket_product_id,asia_product)")
+        .select("id,number,level,name_en,name_de,name_ja,name_ko,name_zh,rarity,image_url,set_id,cardmarket_url,sets(name_en,name_de,name_ja,name_ko,name_zh,region),card_variants(id,finish,subtype,stamps,cardmarket_product_id,cm_version,asia_product)")
         .eq("id", id).single();
       const c = data as any as Card | null;
       setCard(c);

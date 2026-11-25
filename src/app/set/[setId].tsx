@@ -33,7 +33,7 @@ export default function SetScreen() {
     (async () => {
       const s = await supabase.from("sets").select("name_de,name_en,name_ja,name_zh,name_ko,region").eq("id", id).single();
       setSetName(setTitle(s.data, id));
-      const c = await supabase.from("cards").select("id,number,name_en,name_de,name_ja,name_ko,name_zh,image_url,card_variants(id,finish,subtype,stamps,cardmarket_product_id)").eq("set_id", id).limit(1000);
+      const c = await supabase.from("cards").select("id,number,name_en,name_de,name_ja,name_ko,name_zh,image_url,card_variants(id,finish,subtype,stamps,cardmarket_product_id,cm_version)").eq("set_id", id).limit(1000);
       setCards(((c.data ?? []) as any as Card[]).sort((a, b) => natural(a.number, b.number)));
     })();
   }, [id]);

@@ -67,7 +67,7 @@ export function variantBadge(v: { subtype?: string | null; stamps?: string[] | n
 
 // Beschriftungen aller Varianten einer Karte. Gleiche Beschriftungen werden, wenn sie sich im Stempel unterscheiden, mit dem Stempel,
 // sonst nach Cardmarket-Produktnummer als "Version 1, 2 …" unterschieden.
-export function variantLabels<T extends { id: string; finish: string; subtype?: string | null; stamps?: string[] | null; cardmarket_product_id?: number | null }>(vs: T[]) {
+export function variantLabels<T extends { id: string; finish: string; subtype?: string | null; stamps?: string[] | null; cardmarket_product_id?: number | null; cm_version?: number | null }>(vs: T[]) {
   const out = new Map<string, string>();
   const groups = new Map<string, T[]>();
   for (const v of vs) { const l = variantLabel(v); if (!groups.has(l)) groups.set(l, []); groups.get(l)!.push(v); }
@@ -83,7 +83,11 @@ export function variantLabels<T extends { id: string; finish: string; subtype?: 
     for (const v of g) { const k = stampOf(v); if (!byStamp.has(k)) byStamp.set(k, []); byStamp.get(k)!.push(v); }
     for (const sub of byStamp.values()) {
       if (sub.length === 1) { out.set(sub[0].id, nameOf(sub[0])); continue; }
-      [...sub].sort((a, b) => (a.cardmarket_product_id ?? 0) - (b.cardmarket_product_id ?? 0)).forEach((v, i) => out.set(v.id, `${nameOf(v)} · Version ${i + 1}`));
+      const sorted = [...sub].sort((a, b) => (a.cardmarket_product_id ?? 0) - (b.cardmarket_product_id ?? 0));
+      // Versionsnummer von Cardmarket verwenden, wenn sie bei allen vorhanden und verschieden ist (so heißt die Version dort auch)
+      const nums = sorted.map((v) => v.cm_version ?? null);
+      const useCm = nums.every((n) => n != null) && new Set(nums).size === nums.length;
+      sorted.forEach((v, i) => out.set(v.id, `${nameOf(v)} · Version ${useCm ? nums[i] : i + 1}`));
     }
   }
   return out;
