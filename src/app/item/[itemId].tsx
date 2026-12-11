@@ -60,7 +60,7 @@ export default function ItemScreen() {
   const kindLabel = val
     ? val.kind === "zustand" ? `Günstigstes Angebot · ${conditionLabel(item.condition)} · alle Verkäufer`
       : val.kind === "ab" ? "Günstigstes Angebot · alle Zustände · alle Verkäufer"
-      : val.kind === "markt" ? "Cardmarket-Trend (kein günstigster Preis vorhanden)"
+      : val.kind === "markt" ? (val.scope === "TCGplayer" ? "TCGplayer-Marktpreis (Near Mint, in Euro umgerechnet)" : "Cardmarket-Trend (kein günstigster Preis vorhanden)")
       : "Eigener Wert (hat Vorrang vor Cardmarket)"
     : "";
 
