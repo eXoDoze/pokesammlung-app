@@ -33,6 +33,9 @@ export type CondPrice = {
   price_condition?: string | null; // Zustand, für den der Preis wirklich gilt (weicht ab, wenn der gewählte Zustand nicht angeboten wird)
 };
 
+// Tagespreis aus TCGplayer (in Euro) für Karten ohne Cardmarket-Produkt
+export type TcgPrice = { card_id: string; snapshot_date: string; market_eur: number | null; low_eur: number | null };
+
 export const ITEM_SELECT =
   "*, cards(id,name_en,name_de,name_ja,name_ko,name_zh,number,image_url,set_id,cardmarket_url, sets(name_en,name_de,name_ja,name_ko,name_zh,region), card_variants(id,finish,subtype,stamps,cardmarket_product_id,cm_version,asia_product))";
 
@@ -77,6 +80,22 @@ export async function latestCondPrices(cardIds: string[]): Promise<CondPrice[]> 
   return out;
 }
 
+// Jüngster TCGplayer-Preis je Karte (nur Karten aus TCGplayer-Sets, die kein Cardmarket-Produkt haben)
+export async function latestTcgPrices(cardIds: string[]): Promise<Map<string, TcgPrice>> {
+  const map = new Map<string, TcgPrice>();
+  const ids = [...new Set(cardIds.filter((id) => id.startsWith("tcgp:")))];
+  const since = new Date(Date.now() - 21 * 86400000).toISOString().slice(0, 10);
+  for (const part of chunk(ids, 100)) {
+    const { data } = await supabase.from("tcgplayer_prices").select("card_id,snapshot_date,market_eur,low_eur")
+      .in("card_id", part).gte("snapshot_date", since);
+    for (const r of (data ?? []) as TcgPrice[]) {
+      const cur = map.get(r.card_id);
+      if (!cur || cur.snapshot_date < r.snapshot_date) map.set(r.card_id, r);
+    }
+  }
+  return map;
+}
+
 // Welche Cardmarket-Variante gehört zu einem Sammlungseintrag?
 export function pickVariant(item: Pick<Item, "variant_id" | "finish" | "is_first_edition" | "is_shadowless">, variants: Variant[]) {
   if (item.variant_id) { const v = variants.find((x) => x.id === item.variant_id); if (v) return v; }
@@ -116,7 +135,8 @@ export const priceGuideFits = (lang: string | null | undefined, v: Pick<Variant,
 //  3. günstigster Preis laut Cardmarket-Preisdatei, alle Zustände und Verkäufer ("ab") – nur wenn Karte und Produkt
 //     zur selben Sprachgruppe gehören (sonst kein Preis, damit nichts Ungenaues angezeigt wird)
 //  4. nur wenn es keinen Ab-Preis gibt: Cardmarket-Trend ("markt")
-export function valueOf(item: Item, prices: Map<number, PriceRow>, cond: CondPrice[]): Value {
+//  5. Karten aus TCGplayer-Sets ohne Cardmarket-Produkt: TCGplayer-Marktpreis in Euro ("markt", scope "TCGplayer")
+export function valueOf(item: Item, prices: Map<number, PriceRow>, cond: CondPrice[], tcg?: Map<string, TcgPrice>): Value {
   if (item.manual_value != null) return { price: Number(item.manual_value), kind: "eigen" };
   const c = findCond(item, cond, "alle");
   if (c) return { price: Number(c.price), kind: "zustand", scope: "alle" };
@@ -132,6 +152,8 @@ export function valueOf(item: Item, prices: Map<number, PriceRow>, cond: CondPri
       const trend = rev ? row.trend_foil : row.trend;
       if (trend != null) return { price: Number(trend), kind: "markt" };
     }
+    const t = tcg?.get(item.card_id);
+    if (t?.market_eur != null) return { price: Number(t.market_eur), kind: "markt", scope: "TCGplayer" };
   }
   return null;
 }
@@ -145,8 +167,9 @@ export async function jaLinkProduct(cardId: string): Promise<number | null> {
 
 export async function valuesForItems(items: Item[]) {
   const productIds = items.flatMap((i) => (i.cards.card_variants ?? []).map((v) => v.cardmarket_product_id)).filter(Boolean) as number[];
-  const [prices, cond] = await Promise.all([latestPrices(productIds), latestCondPrices(items.map((i) => i.card_id))]);
-  return new Map(items.map((i) => [i.id, valueOf(i, prices, cond)] as const));
+  const cardIds = items.map((i) => i.card_id);
+  const [prices, cond, tcg] = await Promise.all([latestPrices(productIds), latestCondPrices(cardIds), latestTcgPrices(cardIds)]);
+  return new Map(items.map((i) => [i.id, valueOf(i, prices, cond, tcg)] as const));
 }
 
 // Verlauf des Sammlungswerts (Ab-Preis, ohne Graded) aus den gespeicherten Tagespreisen
