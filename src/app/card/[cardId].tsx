@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, View } from "react-native";
 import { CardTags } from "../../components/CardTags";
 import { CardImg, Btn, Chip, H, Panel, Pill, Row, Screen, Stat, Sub, Txt } from "../../components/ui";
-import { CondPrice, PriceRow, Variant, jaLinkProduct, latestCondPrices, latestPrices, ITEM_SELECT, Item, priceGuideFits, valuesForItems, Value } from "../../lib/data";
+import { CondPrice, PriceRow, Variant, jaLinkProduct, latestCondPrices, latestPrices, latestTcgPrices, TcgPrice, ITEM_SELECT, Item, priceGuideFits, valuesForItems, Value } from "../../lib/data";
 import { CONDITIONS, FINISH_LABEL, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, ebaySoldUrl, eur, isFirstEd, isShadowless, variantBadge, variantLabel, variantLabels, setTitle } from "../../lib/labels";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
@@ -34,6 +34,7 @@ export default function CardScreen() {
   const [liveBusy, setLiveBusy] = useState<string | null>(null);
   const [liveMsg, setLiveMsg] = useState<Record<string, string>>({});
   const [cond, setCond] = useState<CondPrice[]>([]);
+  const [tcg, setTcg] = useState<TcgPrice | null>(null);
   const [heroVid, setHeroVid] = useState<string | null>(null);
   const [openPrices, setOpenPrices] = useState(false);
   const [openLinks, setOpenLinks] = useState(false);
@@ -50,6 +51,7 @@ export default function CardScreen() {
       setCard(c);
       setJaProduct(await jaLinkProduct(id));
       setCond(await latestCondPrices([id]));
+      setTcg((await latestTcgPrices([id])).get(id) ?? null);
       supabase.rpc("card_versions", { p_card_id: id }).then(({ data: v }) => setVersionCount((v ?? []).length));
       if (active) {
         const own = await supabase.from("collection_items").select(ITEM_SELECT).eq("collection_id", active.id).eq("status", "owned").eq("card_id", id);
@@ -131,7 +133,10 @@ export default function CardScreen() {
     const label = liveAll ? `Günstigstes Angebot · ${condLabel} · alle Verkäufer` : low != null ? "Ab-Preis laut Preisliste · alle Zustände · alle Verkäufer" : minCond != null ? "Günstigster geladener Zustandspreis · alle Verkäufer" : "";
     return { row, rev, fits, trend, low, minCond, value, label, de: liveDe ? Number(liveDe.price) : null, at: liveAll ? liveAll.fetched_at : null };
   };
-  const hc = hv ? calc(hv) : null;
+  const hc0 = hv ? calc(hv) : null;
+  // TCGplayer-Marktpreis nur, wenn die Karte kein Cardmarket-Produkt hat und kein Cardmarket-Preis vorliegt
+  const tcgUse = !!tcg && tcg.market_eur != null && !!hv && !hv.cardmarket_product_id && !(hc0 && hc0.value != null);
+  const hc = hc0 && tcgUse ? { ...hc0, value: Number(tcg!.market_eur), label: "TCGplayer-Marktpreis · Near Mint · in Euro umgerechnet", at: tcg!.snapshot_date } : hc0;
   const vLabels = variantLabels(card.card_variants);
   const badge = hv ? variantBadge(hv) : "";
   // Europa-Karten: kein Sprachfilter, denn hier hat noch niemand eine Sprache gewählt
@@ -178,7 +183,7 @@ export default function CardScreen() {
               <>
                 <Sub>{hc.label}</Sub>
                 <Txt bold style={{ fontSize: 40, letterSpacing: -1 }}>{eur(hc.value)}</Txt>
-                {hc.at ? <Sub>Preisstand: {datum(hc.at)}</Sub> : null}
+                {hc.at ? <Sub>Preisstand: {tcgUse ? new Date(hc.at).toLocaleDateString("de-DE") : datum(hc.at)}</Sub> : null}
                 <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
                   <Stat label="Nur Deutschland" value={eur(hc.de)} />
                   <Stat label="Ø 7 Tage" value={eur(hc.row && hc.fits && !hc.rev ? hc.row.avg7 : null)} />
@@ -196,7 +201,7 @@ export default function CardScreen() {
             {hv && <Btn title={`Aktuellen Preis laden (${condLabel})`} onPress={() => loadLive(hv)} busy={liveBusy === hv.id} disabled={!hv.cardmarket_product_id && !jaProduct} />}
             {hv && liveBusy === hv.id ? <Sub style={{ marginTop: 4 }}>Der Preis wird live von Cardmarket geholt. Das kann bis zu etwa 1–2 Minuten dauern.</Sub> : null}
             {hv && liveMsg[hv.id] ? <Sub style={{ marginTop: 4 }}>{liveMsg[hv.id]}</Sub> : null}
-            {hv && !hv.cardmarket_product_id && !jaProduct ? <Sub style={{ marginTop: 4 }}>Für diese Karte ist kein Cardmarket-Produkt bekannt. Du kannst beim Eintrag einen eigenen Wert setzen.</Sub> : null}
+            {hv && !hv.cardmarket_product_id && !jaProduct ? <Sub style={{ marginTop: 4 }}>{tcgUse ? "Für diese Karte gibt es kein Cardmarket-Produkt. Der Preis kommt von TCGplayer und wird täglich aktualisiert." : "Für diese Karte ist kein Preis bekannt."}</Sub> : null}
           </Panel>
 
           {/* Aktionen */}
