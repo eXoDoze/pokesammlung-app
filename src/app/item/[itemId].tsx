@@ -146,7 +146,8 @@ export default function ItemScreen() {
               {low != null ? `Ab (alle Zustände): ${eur(low)}` : ""}{low != null && trend != null ? "  ·  " : ""}{trend != null ? `Trend (Mischzustände): ${eur(trend)}` : ""}
             </Sub>
           )}
-          {!item.is_graded && <Btn title="Preis jetzt aktualisieren" onPress={refreshLive} busy={liveBusy} />}
+          {!item.is_graded && (v?.cardmarket_product_id || jaProduct) ? <Btn title="Preis jetzt aktualisieren" onPress={refreshLive} busy={liveBusy} /> : null}
+          {!item.is_graded && !v?.cardmarket_product_id && !jaProduct ? <Sub style={{ marginTop: 6 }}>Für diese Karte gibt es kein Cardmarket-Produkt. Der Preis kommt täglich von TCGplayer.</Sub> : null}
           {liveMsg ? <Sub style={{ marginTop: 4 }}>{liveMsg}</Sub> : null}
           {url && <Btn kind="ghost" title="Auf Cardmarket ansehen (alle Verkäufer)" onPress={() => Linking.openURL(url)} />}
           {urlDe && <Btn kind="ghost" title="Auf Cardmarket ansehen (nur Deutschland)" onPress={() => Linking.openURL(urlDe)} />}

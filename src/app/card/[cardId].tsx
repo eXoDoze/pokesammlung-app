@@ -198,7 +198,7 @@ export default function CardScreen() {
             )}
             <Sub style={{ marginTop: 12 }}>Zustand für die Preisabfrage</Sub>
             <Row>{CONDITIONS.map((c) => <Chip key={c.code} label={c.label} on={liveCond === c.code} onPress={() => setLiveCond(c.code)} />)}</Row>
-            {hv && <Btn title={`Aktuellen Preis laden (${condLabel})`} onPress={() => loadLive(hv)} busy={liveBusy === hv.id} disabled={!hv.cardmarket_product_id && !jaProduct} />}
+            {hv && (hv.cardmarket_product_id || jaProduct) ? <Btn title={`Aktuellen Preis laden (${condLabel})`} onPress={() => loadLive(hv)} busy={liveBusy === hv.id} /> : null}
             {hv && liveBusy === hv.id ? <Sub style={{ marginTop: 4 }}>Der Preis wird live von Cardmarket geholt. Das kann bis zu etwa 1–2 Minuten dauern.</Sub> : null}
             {hv && liveMsg[hv.id] ? <Sub style={{ marginTop: 4 }}>{liveMsg[hv.id]}</Sub> : null}
             {hv && !hv.cardmarket_product_id && !jaProduct ? <Sub style={{ marginTop: 4 }}>{tcgUse ? "Für diese Karte gibt es kein Cardmarket-Produkt. Der Preis kommt von TCGplayer und wird täglich aktualisiert." : "Für diese Karte ist kein Preis bekannt."}</Sub> : null}
