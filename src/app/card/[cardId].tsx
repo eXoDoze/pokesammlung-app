@@ -130,7 +130,8 @@ export default function CardScreen() {
     const liveAll = mineV.find((p) => p.condition === liveCond && p.seller_scope !== "DE");
     const liveDe = mineV.find((p) => p.condition === liveCond && p.seller_scope === "DE");
     const value = liveAll ? Number(liveAll.price) : low ?? minCond;
-    const label = liveAll ? `Günstigstes Angebot · ${condLabel} · alle Verkäufer` : low != null ? "Ab-Preis laut Preisliste · alle Zustände · alle Verkäufer" : minCond != null ? "Günstigster geladener Zustandspreis · alle Verkäufer" : "";
+    const fallbackCond = liveAll && liveAll.price_condition && liveAll.price_condition !== liveCond ? (CONDITIONS.find((x) => x.code === liveAll.price_condition)?.label ?? liveAll.price_condition) : null;
+    const label = liveAll ? (fallbackCond ? `Ersatzpreis · ${fallbackCond} (für ${condLabel} gibt es gerade kein Angebot) · alle Verkäufer` : `Günstigstes Angebot · ${condLabel} · alle Verkäufer`) : low != null ? "Ab-Preis laut Preisliste · alle Zustände · alle Verkäufer" : minCond != null ? "Günstigster geladener Zustandspreis · alle Verkäufer" : "";
     return { row, rev, fits, trend, low, minCond, value, label, de: liveDe ? Number(liveDe.price) : null, at: liveAll ? liveAll.fetched_at : null };
   };
   const hc0 = hv ? calc(hv) : null;

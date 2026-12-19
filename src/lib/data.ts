@@ -106,7 +106,7 @@ export function pickVariant(item: Pick<Item, "variant_id" | "finish" | "is_first
   );
 }
 
-export type Value = { price: number; kind: "zustand" | "ab" | "markt" | "eigen"; scope?: string } | null;
+export type Value = { price: number; kind: "zustand" | "ab" | "markt" | "eigen"; scope?: string; priceCondition?: string | null } | null;
 
 // Zustandspreis aus den Zustandsabfragen (jüngster Eintrag).
 //   "alle" = günstigstes Angebot aller Verkäufer (Herkunftsländer gemischt)
@@ -139,7 +139,8 @@ export const priceGuideFits = (lang: string | null | undefined, v: Pick<Variant,
 export function valueOf(item: Item, prices: Map<number, PriceRow>, cond: CondPrice[], tcg?: Map<string, TcgPrice>): Value {
   if (item.manual_value != null) return { price: Number(item.manual_value), kind: "eigen" };
   const c = findCond(item, cond, "alle");
-  if (c) return { price: Number(c.price), kind: "zustand", scope: "alle" };
+  // priceCondition: gesetzt, wenn der gewählte Zustand nicht angeboten wird und der Preis von einem schlechteren Zustand stammt
+  if (c) return { price: Number(c.price), kind: "zustand", scope: "alle", priceCondition: c.price_condition && c.price_condition !== c.condition ? c.price_condition : null };
   // Graded-Karten haben nur Zustandspreise
   // 1st Edition: Cardmarkets Preisliste gilt für das ganze Produkt (alle Auflagen) -> hier keinen Ersatzpreis anzeigen
   if (!item.is_graded && !item.is_first_edition) {

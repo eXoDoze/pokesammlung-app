@@ -58,7 +58,7 @@ export default function ItemScreen() {
   const urlPlain = cardmarketUrl({ productId: v?.cardmarket_product_id ?? jaProduct, directUrl: item.cards.cardmarket_url });
   const deCond = findCond(item, cond, "DE");
   const kindLabel = val
-    ? val.kind === "zustand" ? `Günstigstes Angebot · ${conditionLabel(item.condition)} · alle Verkäufer`
+    ? val.kind === "zustand" ? `Günstigstes Angebot · ${conditionLabel(val.priceCondition || item.condition)} · alle Verkäufer`
       : val.kind === "ab" ? "Günstigstes Angebot · alle Zustände · alle Verkäufer"
       : val.kind === "markt" ? (val.scope === "TCGplayer" ? "TCGplayer-Marktpreis (Near Mint, in Euro umgerechnet)" : "Cardmarket-Trend (kein günstigster Preis vorhanden)")
       : "Eigener Wert (hat Vorrang vor Cardmarket)"
@@ -140,6 +140,7 @@ export default function ItemScreen() {
               <Stat label={`Nur Verkäufer aus Deutschland · ${conditionLabel(item.condition)}`} value={eur(deCond ? Number(deCond.price) : null)} />
             </View>
           )}
+          {val?.kind === "zustand" && val.priceCondition ? <Sub style={{ marginTop: 6 }}>Für „{conditionLabel(item.condition)}" gibt es gerade kein Angebot auf Cardmarket. Der Preis stammt vom nächstschlechteren Zustand „{conditionLabel(val.priceCondition)}", der Wert deiner Karte ist also eher etwas zu niedrig.</Sub> : null}
           {val?.kind === "ab" && !item.is_graded && !rev ? <Sub style={{ marginTop: 6 }}>Der Preis für „{conditionLabel(item.condition)}" wird beim nächsten Preis-Update ergänzt. Bis dahin gilt der günstigste Preis über alle Zustände.</Sub> : null}
           {(trend != null || low != null) && (
             <Sub style={{ marginTop: 8, fontSize: 12 }}>
