@@ -28,6 +28,8 @@ export default function ItemScreen() {
   const [cond, setCond] = useState<CondPrice[]>([]);
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveMsg, setLiveMsg] = useState("");
+  // Ersatzanzeige: günstigstes Angebot aus dem Cardmarket-Katalog (cm_liste). Wird nur angezeigt, nie in Summen gerechnet.
+  const [katalog, setKatalog] = useState<{ price: number; at: string | null } | null>(null);
 
   useEffect(() => {
     supabase.from("collection_items").select(ITEM_SELECT).eq("id", id).single().then(async ({ data }) => { setItem(data as any); if (data) setJaProduct(await jaLinkProduct((data as any).card_id)); });
@@ -42,6 +44,13 @@ export default function ItemScreen() {
       setCond(await latestCondPrices([item.card_id]));
       const pv = pickVariant(item, item.cards.card_variants ?? []);
       if (pv?.cardmarket_product_id) setRow((await latestPrices([Number(pv.cardmarket_product_id)])).get(Number(pv.cardmarket_product_id)) ?? null);
+      setKatalog(null);
+      if (pv?.cardmarket_product_id && priceGuideFits(item.language, pv) && !item.is_graded && !item.is_first_edition) {
+        const k = await supabase.from("cm_liste").select("price_from,price_from_rev,fetched_at").eq("product_id", Number(pv.cardmarket_product_id)).maybeSingle();
+        const kd = k.data as { price_from: number | null; price_from_rev: number | null; fetched_at: string | null } | null;
+        const kp = kd ? (item.finish === "reverse_holo" ? kd.price_from_rev : kd.price_from) : null;
+        if (kd && kp != null) setKatalog({ price: Number(kp), at: kd.fetched_at });
+      }
     })();
   }, [item]);
 
@@ -135,6 +144,9 @@ export default function ItemScreen() {
               <Sub>{kindLabel}</Sub>
             </>
           ) : <Sub>{row && !fits ? "Kein Preis angezeigt: Cardmarket führt diese Karte nur als gemeinsames Produkt für mehrere Sprachen, ein Preis wäre ungenau. Schau über den Link ohne Filter nach und trag unten einen eigenen Wert ein." : "Kein Preis vorhanden. Du kannst unten einen eigenen Wert eintragen."}</Sub>}
+          {!val && katalog ? (
+            <Sub style={{ marginTop: 6 }}>Katalog-Preis: ab {eur(katalog.price)} (günstigstes Angebot laut Cardmarket-Katalog{katalog.at ? `, Stand ${isoToDe(katalog.at.slice(0, 10))}` : ""}). Das ist kein Preis für „{conditionLabel(item.condition)}" und zählt nicht zum Sammlungswert.</Sub>
+          ) : null}
           {!item.is_graded && (
             <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
               <Stat label={`Nur Verkäufer aus Deutschland · ${conditionLabel(item.condition)}`} value={eur(deCond ? Number(deCond.price) : null)} />
