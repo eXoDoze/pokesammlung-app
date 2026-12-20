@@ -5,24 +5,19 @@ import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Keyboard, Modal, Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
 import { useTheme } from "../lib/theme";
 
-// Bildquelle: bewusst ohne Zusatz-Kopfzeilen (Versuch mit Referer/Browser-Kennung hat Cardmarket-Bilder blockiert, die vorher luden)
-export function bildQuelle(uri: string) {
-  return { uri };
-}
-
 // Seite mit Hintergrund. Ist die Bildschirmtastatur offen, wird die Seite unten gekürzt, sodass der untere Rand an der Oberkante der Tastatur "andockt".
 // Gemessen wird, wie weit die Tastatur in die Seite hineinragt; wenn Android die Seite schon selbst verkleinert, bleibt es bei 0 (kein doppeltes Anpassen).
 export function Screen({ children }: { children: React.ReactNode }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const segments = useSegments();
-  const ref = useRef<View>(null);
+  const ref = useRef<any>(null); // View-Typ in React Native 0.88 kennt measureInWindow nicht; deshalb bewusst untypisiert
   const [kbPad, setKbPad] = useState(0);
   // In den Tabs kümmert sich die Tab-Leiste um den unteren Rand, sonst hier (Android-Navigationsknöpfe / Gestenleiste)
   const inTabs = (segments as string[])[0] === "(tabs)";
   useEffect(() => {
     const measure = (kbTop: number) => setTimeout(() => {
-      ref.current?.measureInWindow((_x, y, _w, h) => setKbPad(Math.max(0, Math.round(y + h - kbTop))));
+      ref.current?.measureInWindow((_x: number, y: number, _w: number, h: number) => setKbPad(Math.max(0, Math.round(y + h - kbTop))));
     }, 60);
     const show = Keyboard.addListener("keyboardDidShow", (e) => measure(e.endCoordinates.screenY));
     const hide = Keyboard.addListener("keyboardDidHide", () => setKbPad(0));
@@ -95,9 +90,8 @@ export function Panel({ children, style }: { children: React.ReactNode; style?: 
 export function CardImg({ uri, width, height, label, sub, radius = 6, fit = "contain" }: { uri?: string | null; width: number | string; height: number | string; label?: string; sub?: string | null; radius?: number; fit?: "contain" | "cover" }) {
   const t = useTheme();
   const [failed, setFailed] = useState(false);
-  useEffect(() => { setFailed(false); }, [uri]);
   if (uri && !failed) {
-    return <Image source={bildQuelle(uri)} onError={() => setFailed(true)} style={{ width: width as any, height: height as any, borderRadius: radius }} contentFit={fit} />;
+    return <Image source={{ uri }} onError={() => setFailed(true)} style={{ width: width as any, height: height as any, borderRadius: radius }} contentFit={fit} />;
   }
   // Keine Bild-Datei: gezeichnete Kartenrückseite (Name klein darunter)
   return (
