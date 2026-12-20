@@ -5,7 +5,7 @@ import { Alert, Linking, Pressable, ScrollView, View } from "react-native";
 import { BinderZuweisen } from "../../components/BinderZuweisen";
 import { CardTags } from "../../components/CardTags";
 import { FormValues, ItemForm } from "../../components/ItemForm";
-import { Btn, CardImg, Field, H, Panel, Pill, Screen, Segmented, Stat, Sub, Txt } from "../../components/ui";
+import { bildQuelle, Btn, CardImg, Field, H, Panel, Pill, Screen, Segmented, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, ITEM_SELECT, Item, PriceRow, Value, findCond, latestCondPrices, latestPrices, priceGuideFits, valuesForItems } from "../../lib/data";
 import { cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, conditionLabel, deToIso, eur, isoToDe, setTitle, todayDe } from "../../lib/labels";
 import { jaLinkProduct, pickVariant } from "../../lib/data";
@@ -58,9 +58,9 @@ export default function ItemScreen() {
   const urlPlain = cardmarketUrl({ productId: v?.cardmarket_product_id ?? jaProduct, directUrl: item.cards.cardmarket_url });
   const deCond = findCond(item, cond, "DE");
   const kindLabel = val
-    ? val.kind === "zustand" ? `Günstigstes Angebot · ${conditionLabel(val.priceCondition || item.condition)} · alle Verkäufer`
+    ? val.kind === "zustand" ? `Günstigstes Angebot · ${conditionLabel(item.condition)} · alle Verkäufer`
       : val.kind === "ab" ? "Günstigstes Angebot · alle Zustände · alle Verkäufer"
-      : val.kind === "markt" ? (val.scope === "TCGplayer" ? "TCGplayer-Marktpreis (Near Mint, in Euro umgerechnet)" : "Cardmarket-Trend (kein günstigster Preis vorhanden)")
+      : val.kind === "markt" ? "Cardmarket-Trend (kein günstigster Preis vorhanden)"
       : "Eigener Wert (hat Vorrang vor Cardmarket)"
     : "";
 
@@ -115,7 +115,7 @@ export default function ItemScreen() {
       <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: "center", borderRadius: 24, paddingVertical: 20, backgroundColor: `hsl(${hueFor(item.cards.set_id)}, 42%, 17%)` }}>
           {item.cards.image_url
-            ? <Image source={{ uri: item.cards.image_url }} style={{ width: 240, height: 336 }} contentFit="contain" />
+            ? <Image source={bildQuelle(item.cards.image_url)} style={{ width: 240, height: 336 }} contentFit="contain" />
             : <CardImg uri={null} width={240} height={336} radius={12} label={cardName(item.cards)} />}
         </View>
         <Txt bold style={{ fontSize: 22, marginTop: 14 }}>{item.quantity > 1 ? `${item.quantity}× ` : ""}{cardName(item.cards)}</Txt>
@@ -140,15 +140,13 @@ export default function ItemScreen() {
               <Stat label={`Nur Verkäufer aus Deutschland · ${conditionLabel(item.condition)}`} value={eur(deCond ? Number(deCond.price) : null)} />
             </View>
           )}
-          {val?.kind === "zustand" && val.priceCondition ? <Sub style={{ marginTop: 6 }}>Für „{conditionLabel(item.condition)}" gibt es gerade kein Angebot auf Cardmarket. Der Preis stammt vom nächstschlechteren Zustand „{conditionLabel(val.priceCondition)}", der Wert deiner Karte ist also eher etwas zu niedrig.</Sub> : null}
           {val?.kind === "ab" && !item.is_graded && !rev ? <Sub style={{ marginTop: 6 }}>Der Preis für „{conditionLabel(item.condition)}" wird beim nächsten Preis-Update ergänzt. Bis dahin gilt der günstigste Preis über alle Zustände.</Sub> : null}
           {(trend != null || low != null) && (
             <Sub style={{ marginTop: 8, fontSize: 12 }}>
               {low != null ? `Ab (alle Zustände): ${eur(low)}` : ""}{low != null && trend != null ? "  ·  " : ""}{trend != null ? `Trend (Mischzustände): ${eur(trend)}` : ""}
             </Sub>
           )}
-          {!item.is_graded && (v?.cardmarket_product_id || jaProduct) ? <Btn title="Preis jetzt aktualisieren" onPress={refreshLive} busy={liveBusy} /> : null}
-          {!item.is_graded && !v?.cardmarket_product_id && !jaProduct ? <Sub style={{ marginTop: 6 }}>Für diese Karte gibt es kein Cardmarket-Produkt. Der Preis kommt täglich von TCGplayer.</Sub> : null}
+          {!item.is_graded && <Btn title="Preis jetzt aktualisieren" onPress={refreshLive} busy={liveBusy} />}
           {liveMsg ? <Sub style={{ marginTop: 4 }}>{liveMsg}</Sub> : null}
           {url && <Btn kind="ghost" title="Auf Cardmarket ansehen (alle Verkäufer)" onPress={() => Linking.openURL(url)} />}
           {urlDe && <Btn kind="ghost" title="Auf Cardmarket ansehen (nur Deutschland)" onPress={() => Linking.openURL(urlDe)} />}

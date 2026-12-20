@@ -5,6 +5,14 @@ import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Keyboard, Modal, Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
 import { useTheme } from "../lib/theme";
 
+// Bildquelle mit Browser-Kopfzeilen: Cardmarkets Bildserver liefert Bilder ohne Verweis-Seite (Referer) teils nicht aus (Fehler 403)
+export function bildQuelle(uri: string) {
+  if (uri.includes("cardmarket.com")) {
+    return { uri, headers: { Referer: "https://www.cardmarket.com/", "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36", Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8" } };
+  }
+  return { uri };
+}
+
 // Seite mit Hintergrund. Ist die Bildschirmtastatur offen, wird die Seite unten gekürzt, sodass der untere Rand an der Oberkante der Tastatur "andockt".
 // Gemessen wird, wie weit die Tastatur in die Seite hineinragt; wenn Android die Seite schon selbst verkleinert, bleibt es bei 0 (kein doppeltes Anpassen).
 export function Screen({ children }: { children: React.ReactNode }) {
@@ -90,8 +98,9 @@ export function Panel({ children, style }: { children: React.ReactNode; style?: 
 export function CardImg({ uri, width, height, label, sub, radius = 6, fit = "contain" }: { uri?: string | null; width: number | string; height: number | string; label?: string; sub?: string | null; radius?: number; fit?: "contain" | "cover" }) {
   const t = useTheme();
   const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [uri]);
   if (uri && !failed) {
-    return <Image source={{ uri }} onError={() => setFailed(true)} style={{ width: width as any, height: height as any, borderRadius: radius }} contentFit={fit} />;
+    return <Image source={bildQuelle(uri)} onError={() => setFailed(true)} style={{ width: width as any, height: height as any, borderRadius: radius }} contentFit={fit} />;
   }
   // Keine Bild-Datei: gezeichnete Kartenrückseite (Name klein darunter)
   return (
