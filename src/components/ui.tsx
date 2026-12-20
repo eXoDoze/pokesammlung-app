@@ -5,11 +5,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Keyboard, Modal, Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
 import { useTheme } from "../lib/theme";
 
-// Bildquelle mit Browser-Kopfzeilen: Cardmarkets Bildserver liefert Bilder ohne Verweis-Seite (Referer) teils nicht aus (Fehler 403)
+// Bildquelle: bewusst ohne Zusatz-Kopfzeilen (Versuch mit Referer/Browser-Kennung hat Cardmarket-Bilder blockiert, die vorher luden)
 export function bildQuelle(uri: string) {
-  if (uri.includes("cardmarket.com")) {
-    return { uri, headers: { Referer: "https://www.cardmarket.com/", "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36", Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8" } };
-  }
   return { uri };
 }
 
