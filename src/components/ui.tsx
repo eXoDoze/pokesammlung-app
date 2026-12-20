@@ -5,6 +5,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Keyboard, Modal, Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
 import { useTheme } from "../lib/theme";
 
+// Bildquelle: bewusst ohne Zusatz-Kopfzeilen (Versuch mit Referer/Browser-Kennung hat Cardmarket-Bilder blockiert, die vorher luden)
+export function bildQuelle(uri: string) {
+  return { uri };
+}
+
 // Seite mit Hintergrund. Ist die Bildschirmtastatur offen, wird die Seite unten gekürzt, sodass der untere Rand an der Oberkante der Tastatur "andockt".
 // Gemessen wird, wie weit die Tastatur in die Seite hineinragt; wenn Android die Seite schon selbst verkleinert, bleibt es bei 0 (kein doppeltes Anpassen).
 export function Screen({ children }: { children: React.ReactNode }) {
@@ -90,8 +95,9 @@ export function Panel({ children, style }: { children: React.ReactNode; style?: 
 export function CardImg({ uri, width, height, label, sub, radius = 6, fit = "contain" }: { uri?: string | null; width: number | string; height: number | string; label?: string; sub?: string | null; radius?: number; fit?: "contain" | "cover" }) {
   const t = useTheme();
   const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [uri]);
   if (uri && !failed) {
-    return <Image source={{ uri }} onError={() => setFailed(true)} style={{ width: width as any, height: height as any, borderRadius: radius }} contentFit={fit} />;
+    return <Image source={bildQuelle(uri)} onError={() => setFailed(true)} style={{ width: width as any, height: height as any, borderRadius: radius }} contentFit={fit} />;
   }
   // Keine Bild-Datei: gezeichnete Kartenrückseite (Name klein darunter)
   return (
