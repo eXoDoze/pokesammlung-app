@@ -60,6 +60,13 @@ export function variantLabel(v: { finish: string; subtype?: string | null; stamp
   return st ? `${stdName(st)} ${fin}` : fin;
 }
 
+// Stempel lesbar anzeigen ("30th-anniversary" -> "30th Anniversary"); "set-logo" ist nur eine Bildmarkierung und wird nie angezeigt
+export const stampLabel = (x?: string | null) => {
+  const t = (x ?? "").trim();
+  if (!t || /^set[\s_-]?(logo|symbol)$/i.test(t)) return "";
+  return t.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+};
+
 // Aufdruck für das Kartenbild (wie bei Cardmarket: "Metal Card", "Oversized" …) – ohne 1st Edition/Shadowless/Unlimited
 export function variantBadge(v: { subtype?: string | null; stamps?: string[] | null }) {
   return v.subtype && !STD_SUBTYPE.test(v.subtype.trim()) ? v.subtype.trim() : "";

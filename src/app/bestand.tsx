@@ -3,7 +3,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, Text, View, useWindowDimensions } from "react-native";
 import { CardImg, Chip, Empty, Field, Pill, Row, Screen, Segmented, Sub, Thumb } from "../components/ui";
 import { Item, Value, fetchItems, valuesForItems } from "../lib/data";
-import { FINISH_LABEL, cardName, conditionLabel, eur, isoToDe, setTitle } from "../lib/labels";
+import { FINISH_LABEL, cardName, conditionLabel, eur, isoToDe, setTitle, stampLabel } from "../lib/labels";
 import { useApp } from "../lib/session";
 import { useTheme } from "../lib/theme";
 import { supabase } from "../lib/supabase";
@@ -151,7 +151,7 @@ export default function Bestand() {
                     {levels[i.card_id] ? <Pill label={`Lv.${levels[i.card_id]}`} /> : null}
                     {i.is_first_edition ? <Pill label="1st Edition" tone="accent" /> : null}
                     {i.is_shadowless ? <Pill label="Shadowless" /> : null}
-                    {i.stamp ? <Pill label={i.stamp} /> : null}
+                    {stampLabel(i.stamp) ? <Pill label={stampLabel(i.stamp)} /> : null}
                   </View>
                 </View>
                 <View style={{ alignItems: "flex-end", justifyContent: "center", minWidth: 74 }}>
