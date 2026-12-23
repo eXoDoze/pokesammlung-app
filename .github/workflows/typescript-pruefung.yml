@@ -1,0 +1,28 @@
+name: TypeScript-Prüfung (App)
+
+# Prüft bei jedem Push und bei jedem Pull Request, ob der App-Code ohne Typfehler übersetzt.
+# So fällt ein Fehler auf, bevor du "eas update" ausführst. Läuft auch von Hand (Run workflow).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: typescript-pruefung-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tsc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Pakete installieren
+        run: npm ci
+      - name: TypeScript prüfen
+        run: npx tsc --noEmit
