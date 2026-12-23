@@ -7,6 +7,7 @@ import { bildQuelle, CardImg, Btn, Chip, H, Panel, Pill, Row, Screen, Stat, Sub,
 import { CondPrice, PriceRow, Variant, jaLinkProduct, latestCondPrices, latestPrices, ITEM_SELECT, Item, priceGuideFits, valuesForItems, Value } from "../../lib/data";
 import { CONDITIONS, FINISH_LABEL, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, ebaySoldUrl, eur, isFirstEd, isShadowless, variantBadge, variantLabel, variantLabels, setTitle, stampLabel } from "../../lib/labels";
 import { useApp } from "../../lib/session";
+import { SUPABASE_URL } from "../../lib/config";
 import { supabase } from "../../lib/supabase";
 import { hueFor, useTheme } from "../../lib/theme";
 
@@ -29,6 +30,7 @@ export default function CardScreen() {
   const [lang, setLang] = useState("de");
   const [jaProduct, setJaProduct] = useState<number | null>(null);
   const [versionCount, setVersionCount] = useState(0);
+  const [bildFehler, setBildFehler] = useState<string[]>([]); // Produktbilder, die es (noch) nicht gibt: dann bleibt das Standardbild
   const [wish, setWish] = useState<Item | null>(null);
   const [liveCond, setLiveCond] = useState("NM");
   const [liveBusy, setLiveBusy] = useState<string | null>(null);
@@ -132,6 +134,9 @@ export default function CardScreen() {
     return { row, rev, fits, trend, low, minCond, value, label, de: liveDe ? Number(liveDe.price) : null, at: liveAll ? liveAll.fetched_at : null };
   };
   const hc = hv ? calc(hv) : null;
+  // Eigenes Bild der gewählten Variante (Cardmarket-Produktbild im Bucket "kartenbilder"); gibt es keins, bleibt das normale Kartenbild
+  const prodBild = hv?.cardmarket_product_id && !bildFehler.includes(String(hv.cardmarket_product_id))
+    ? `${SUPABASE_URL}/storage/v1/object/public/kartenbilder/${hv.cardmarket_product_id}.jpg` : null;
   const vLabels = variantLabels(card.card_variants);
   const badge = hv ? variantBadge(hv) : "";
   // Europa-Karten: kein Sprachfilter, denn hier hat noch niemand eine Sprache gewählt
@@ -153,7 +158,7 @@ export default function CardScreen() {
           <View style={{ position: "absolute", top: 20, width: 300, height: 300, borderRadius: 150, backgroundColor: `hsl(${hue}, 70%, 52%)`, opacity: 0.25 }} />
           {card.image_url
             ? <View style={{ width: 250, height: 350 }}>
-                <Image source={bildQuelle(card.image_url)} style={{ width: 250, height: 350, shadowColor: "#000", shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 14 } }} contentFit="contain" />
+                <Image key={prodBild ?? card.image_url} source={bildQuelle(prodBild ?? card.image_url)} onError={prodBild ? () => setBildFehler((f) => [...f, String(hv!.cardmarket_product_id)]) : undefined} style={{ width: 250, height: 350, shadowColor: "#000", shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 14 } }} contentFit="contain" />
                 {badge ? <View style={{ position: "absolute", left: 14, right: 14, bottom: 22, backgroundColor: "#d62b2b", borderRadius: 14, paddingVertical: 3, paddingHorizontal: 8, alignItems: "center" }}><Txt bold style={{ color: "#fff", fontSize: 11 }}>{badge}</Txt></View> : null}
               </View>
             : <CardImg uri={null} width={250} height={350} radius={12} />}

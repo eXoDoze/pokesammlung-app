@@ -47,7 +47,10 @@ export default function Suche() {
       // Suche über das Feld "Nummer"; ein zusätzlicher Name filtert die Treffer
       const slash = num.match(/^0*(\d+)\s*\/\s*(\d+)$/);
       let res: any;
-      if (/^\d{1,4}$/.test(num)) res = await supabase.rpc("find_cards_by_dex", { p_dex: Number(num), p_region: reg });
+      // Reine Zahl MIT Namen (z. B. "mew ex" + 152): wie die Namenszeile suchen ("mew ex 152"), das findet die Karte nach Kartennummer.
+      // Reine Zahl OHNE Namen bleibt die Pokédex-Nummer.
+      if (/^\d{1,4}$/.test(num) && term.length >= 2) res = await supabase.rpc("search_cards", { p_q: `${term} ${num}`, p_region: reg, p_limit: PAGE, p_offset: 0 });
+      else if (/^\d{1,4}$/.test(num)) res = await supabase.rpc("find_cards_by_dex", { p_dex: Number(num), p_region: reg });
       else if (slash) res = await supabase.rpc("find_cards_by_number", { p_num: slash[1], p_total: Number(slash[2]) });
       else res = await supabase.rpc("search_cards", { p_q: num, p_region: reg, p_limit: PAGE, p_offset: 0 });
       if (my !== reqId.current) return;
