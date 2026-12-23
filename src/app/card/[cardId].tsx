@@ -30,8 +30,7 @@ export default function CardScreen() {
   const [lang, setLang] = useState("de");
   const [jaProduct, setJaProduct] = useState<number | null>(null);
   const [versionCount, setVersionCount] = useState(0);
-  const [bildFehler, setBildFehler] = useState<string[]>([]); // Bildquellen, die es (noch) nicht gibt, als "Produkt:Quelle"; dann kommt die nächste, zuletzt das Standardbild
-  const [expMap, setExpMap] = useState<Record<string, number>>({}); // Produkt -> Cardmarket-Erweiterung (für die Adresse des Produktbilds)
+  const [bildFehler, setBildFehler] = useState<string[]>([]); // Produkte ohne eigenes Bild im Bucket: dann bleibt das normale Kartenbild
   const [wish, setWish] = useState<Item | null>(null);
   const [liveCond, setLiveCond] = useState("NM");
   const [liveBusy, setLiveBusy] = useState<string | null>(null);
@@ -68,18 +67,6 @@ export default function CardScreen() {
       }
     })();
   }, [id, active?.id]);
-
-  // Erweiterungs-Nummern der Produkte dieser Karte laden (Katalog), daraus ergibt sich die Adresse des Cardmarket-Produktbilds
-  useEffect(() => {
-    const ids = (card?.card_variants ?? []).map((v) => v.cardmarket_product_id).filter((x): x is number => !!x);
-    if (!ids.length) return;
-    (async () => {
-      const { data } = await supabase.from("cm_liste").select("product_id,expansion_id").in("product_id", ids);
-      const m: Record<string, number> = {};
-      for (const r of (data ?? []) as { product_id: number; expansion_id: number }[]) m[String(r.product_id)] = r.expansion_id;
-      setExpMap(m);
-    })();
-  }, [card?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!card) return <Screen><Sub style={{ padding: 16 }}>Lade …</Sub></Screen>;
   const setName = setTitle(card.sets as any);
@@ -147,17 +134,11 @@ export default function CardScreen() {
     return { row, rev, fits, trend, low, minCond, value, label, de: liveDe ? Number(liveDe.price) : null, at: liveAll ? liveAll.fetched_at : null };
   };
   const hc = hv ? calc(hv) : null;
-  // Bild der gewählten Variante: 1. selbst hochgeladenes Produktbild (Bucket "kartenbilder"), 2. Cardmarket-Produktbild, 3. normales Kartenbild.
-  // Fehlt eine Quelle, springt die App automatisch zur nächsten.
+  // Bild der gewählten Variante: selbst hochgeladenes Produktbild (Bucket "kartenbilder", Dateiname = Cardmarket-Produktnummer), sonst das normale Kartenbild
   const pid = hv?.cardmarket_product_id ? String(hv.cardmarket_product_id) : null;
-  const quellen: string[] = pid ? [
-    `${SUPABASE_URL}/storage/v1/object/public/kartenbilder/${pid}.jpg`,
-    ...(expMap[pid] ? [`https://product-images.s3.cardmarket.com/51/${expMap[pid]}/${pid}/${pid}.jpg`] : []),
-  ] : [];
-  const prodBildNr = quellen.findIndex((_, i) => !bildFehler.includes(`${pid}:${i}`));
-  const prodBild = prodBildNr >= 0 ? quellen[prodBildNr] : null;
+  const prodBild = pid && !bildFehler.includes(pid) ? `${SUPABASE_URL}/storage/v1/object/public/kartenbilder/${pid}.jpg` : null;
   const vLabels = variantLabels(card.card_variants);
-  const badge = hv ? variantBadge(hv) : "";
+  const badge = hv ? (variantBadge(hv) || (hv.stamps ?? []).filter((x) => !/first|1st/i.test(x)).map((x) => stampLabel(x)).filter(Boolean).join(" · ")) : "";
   // Europa-Karten: kein Sprachfilter, denn hier hat noch niemand eine Sprache gewählt
   const urlOf = (v: Variant, extra: object = {}) => cardmarketUrl({ productId: v.cardmarket_product_id, languageCode: card.sets?.region && card.sets.region !== "international" ? lang : undefined, reverse: reverseFilterApplies(v.finish, card.card_variants), firstEd: isFirstEd(v.subtype, v.stamps), directUrl: card.cardmarket_url, ...extra });
   const Line = ({ title, sub, onPress, open }: { title: string; sub?: string; onPress: () => void; open?: boolean }) => (
@@ -177,7 +158,7 @@ export default function CardScreen() {
           <View style={{ position: "absolute", top: 20, width: 300, height: 300, borderRadius: 150, backgroundColor: `hsl(${hue}, 70%, 52%)`, opacity: 0.25 }} />
           {card.image_url
             ? <View style={{ width: 250, height: 350 }}>
-                <Image key={prodBild ?? card.image_url} source={bildQuelle(prodBild ?? card.image_url)} onError={prodBild ? () => setBildFehler((f) => [...f, `${pid}:${prodBildNr}`]) : undefined} style={{ width: 250, height: 350, shadowColor: "#000", shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 14 } }} contentFit="contain" />
+                <Image key={prodBild ?? card.image_url} source={bildQuelle(prodBild ?? card.image_url)} onError={prodBild ? () => setBildFehler((f) => [...f, pid!]) : undefined} style={{ width: 250, height: 350, shadowColor: "#000", shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 14 } }} contentFit="contain" />
                 {badge ? <View style={{ position: "absolute", left: 14, right: 14, bottom: 22, backgroundColor: "#d62b2b", borderRadius: 14, paddingVertical: 3, paddingHorizontal: 8, alignItems: "center" }}><Txt bold style={{ color: "#fff", fontSize: 11 }}>{badge}</Txt></View> : null}
               </View>
             : <CardImg uri={null} width={250} height={350} radius={12} />}
