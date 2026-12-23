@@ -1,0 +1,35 @@
+name: Lint-Prüfung (App)
+
+# Findet typische Code-Fehler (ungenutzte Variablen, falsche Hook-Abhängigkeiten, kaputte Imports), die TypeScript nicht meldet.
+# Blockiert nichts: Der Lauf gilt immer als erfolgreich, die Funde stehen im Protokoll und in der Zusammenfassung des Laufs.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: lint-pruefung-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Pakete installieren
+        run: npm ci
+      - name: ESLint-Pakete in passender Version dazuladen (ohne die Paketdateien zu ändern)
+        run: npx expo install eslint eslint-config-expo -- --no-save
+      - name: Lint ausführen
+        continue-on-error: true
+        run: |
+          npx eslint src --format stylish | tee lint-ergebnis.txt
+          echo '### Lint-Ergebnis' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 40 lint-ergebnis.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
