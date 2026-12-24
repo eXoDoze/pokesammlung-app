@@ -162,7 +162,7 @@ export default function CardScreen() {
           {card.image_url
             ? <View style={{ width: 250, height: 350 }}>
                 <Image key={prodBild ?? card.image_url} source={bildQuelle(prodBild ?? card.image_url)} onError={prodBild ? () => setBildFehler((f) => [...f, pid!]) : undefined} style={{ width: 250, height: 350, shadowColor: "#000", shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 14 } }} contentFit="contain" />
-                {hv && /holo/.test(hv.finish ?? "") ? <HoloFoil /> : null}
+                {hv && /^(reverse_holo|holo|cosmos_holo|cracked_ice_holo)$/.test(hv.finish ?? "") ? <HoloFoil /> : null}
                 {badge ? <View style={{ position: "absolute", left: 14, right: 14, bottom: 22, backgroundColor: "#d62b2b", borderRadius: 14, paddingVertical: 3, paddingHorizontal: 8, alignItems: "center" }}><Txt bold style={{ color: "#fff", fontSize: 11 }}>{badge}</Txt></View> : null}
               </View>
             : <CardImg uri={null} width={250} height={350} radius={12} />}
