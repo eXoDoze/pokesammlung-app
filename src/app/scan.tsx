@@ -49,6 +49,11 @@ async function search(term: string, regions: string[]): Promise<Hit[]> {
 async function byNumber(num: string, total: string): Promise<Hit[]> {
   if (!/^\d+$/.test(total)) return [];
   const { data } = await supabase.rpc("find_cards_by_number", { p_num: num, p_total: Number(total) });
+  // Das Seltenheits-Symbol hinter der Nummer (◆ ● ★) wird oft als Ziffer mitgelesen ("34/686" statt "34/68"): dann ohne die letzte Ziffer nochmal versuchen
+  if ((!data || data.length === 0) && total.length === 3) {
+    const r2 = await supabase.rpc("find_cards_by_number", { p_num: num, p_total: Number(total.slice(0, 2)) });
+    return (r2.data ?? []) as Hit[];
+  }
   return (data ?? []) as Hit[];
 }
 
