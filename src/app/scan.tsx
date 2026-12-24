@@ -83,7 +83,7 @@ async function findCandidates(p: Parsed): Promise<Cand[] & { confident?: boolean
       return Object.assign(out.slice(0, 30), { confident: true });
     }
   }
-  const queries = [...p.tokens.slice(0, 4), ...p.codes.slice(0, 2)];
+  const queries = [...p.tokens.slice(0, 3), ...p.codes.slice(0, 2)];
   const found = new Map<string, { hit: Hit; n: number }>();
   const [results, numResults, dexHits] = await Promise.all([
     Promise.all(queries.map((q) => search(q, regions))),

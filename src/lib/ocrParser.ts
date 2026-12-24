@@ -21,7 +21,7 @@ const CJK = /[぀-ヿ㐀-鿿가-힯]/;
 const STOP = new Set([
   "basic", "stage", "stage1", "stage2", "evolves", "from", "pokemon", "pokémon", "trainer", "item", "supporter", "energy",
   "phase", "phase1", "phase2", "kp", "entwickelt", "sich", "aus", "schwäche", "resistenz", "rückzug", "nintendo", "creatures", "game", "freak",
-  "weakness", "resistance", "retreat", "cost", "illus", "illus.", "ability", "attack", "when", "your", "this", "that", "the", "and", "for", "you", "may",
+  "fähigkeit", "fahigkeit", "attacke", "weakness", "resistance", "retreat", "cost", "illus", "illus.", "ability", "attack", "when", "your", "this", "that", "the", "and", "for", "you", "may",
   "sar", "sr", "ur", "ar", "rr", "hr", "chr", "usgmen", "hp", "lv", "no", "ex", "gx", "vmax", "vstar", "v", "break", "prism", "star", "tera",
   "ポケモン", "トレーナー", "エネルギー", "たね", "進化", "進化前", "弱点", "抵抗力", "にげる", "ワザ", "特性", "グッズ", "サポート", "スタジアム",
   "弱点", "抵抗", "撤退", "宝可梦", "训练家", "能量", "포켓몬", "트레이너", "에너지",
@@ -29,7 +29,7 @@ const STOP = new Set([
 
 export type OcrLine = { text: string; h?: number; top?: number };
 // Zeilen, die nie zum Namen gehören (Copyright, Illustrator, Regeltext-Kopfzeilen)
-const JUNK = /\b[ilhd]{0,2}lus\b|\bi?llus|©|nintendo|creatures|game\s*freak|illus|pokernon|pok[eé]mon\s*\/|entwickelt|evolves|schw[aä]che|weakness|resist|r[uü]ckzug|retreat|w[aä]hrend|during/i;
+const JUNK = /\bno\.?\s*\d{3,4}\b|\blbs\b|\bHT\b[^\n]{0,12}\bWT\b|\b[ilhd]{0,2}lus\b|\bi?llus|©|nintendo|creatures|game\s*freak|illus|pokernon|pok[eé]mon\s*\/|entwickelt|evolves|schw[aä]che|weakness|resist|r[uü]ckzug|retreat|w[aä]hrend|during/i;
 
 // Entwicklungsstufe oben links ("PHASE 1", "BASIS", "STAGE 2", "Stufe 1", auch zusammengeklebt oder falsch gelesen)
 const TYPE_WORD = /^\s*(?:phase|ph[a4]se|basis|basic|stufe|stage|stadium)\s*[1-2Il|]?\b\s*/i;
@@ -96,17 +96,15 @@ export function parseOcr(input: (string | OcrLine)[]): Parsed {
   if (h) hp = Number(h[1]);
 
   // Namensteile: die höchsten (größten) Textzeilen, ohne Copyright/Regeltext; ohne Höhenangabe die ersten Zeilen
-  const hasH = ocr.some((o) => o.h);
   const cand = ocr
     .map((o, i) => ({ text: norm(o.text), h: o.h ?? 0, top: o.top ?? 0, i }))
     .map((o) => ({ ...o, text: o.text.replace(TYPE_WORD, "").trim() }))
     .filter((o) => o.text && !HP_LINE.test(o.text) && !JUNK.test(o.text) && /\p{L}{3}/u.test(o.text));
-  // Der Name steht immer oben auf der Karte: nur die obersten Zeilen kommen in Frage (Attackennamen wie "Mudslide" stehen weiter unten und sind oft größer gedruckt);
-  // unter diesen obersten Zeilen zählt dann die Schriftgröße
+  // Der Name steht immer ganz oben auf der Karte, also in der ersten brauchbaren Zeile (Stufe/Phase und Regeltext sind oben schon aussortiert).
+  // Nur die obersten drei Zeilen kommen in Frage und werden in dieser Reihenfolge gelesen: Attackennamen wie "Mudslide" stehen weiter unten und sind oft groß gedruckt,
+  // deshalb entscheidet hier die Position und nicht die Schriftgröße.
   const hasTop = ocr.some((o) => o.top != null);
-  // Ohne Positionsangaben gilt die Lesereihenfolge der Texterkennung (von oben nach unten)
-  const upper = [...cand].sort((a, b) => (hasTop ? a.top - b.top : 0) || a.i - b.i).slice(0, 5);
-  const nameLines = (hasH ? [...upper].sort((a, b) => b.h - a.h || a.i - b.i).slice(0, 4) : upper.slice(0, 8)).map((o) => o.text);
+  const nameLines = [...cand].sort((a, b) => (hasTop ? a.top - b.top : 0) || a.i - b.i).slice(0, 3).map((o) => o.text);
   const tokens: string[] = [];
   for (const line of nameLines) {
     const cleaned = line
