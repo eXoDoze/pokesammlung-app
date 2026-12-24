@@ -30,7 +30,9 @@ export async function identifyByImage(uri: string): Promise<ImageHit[]> {
   if (!SCAN_SERVER_TOKEN) { lastScanError = "Bildserver-Passwort fehlt in dieser App-Version"; return []; }
   try {
     const form = new FormData();
-    form.append("image", { uri, name: "scan.jpg", type: "image/jpeg" } as any);
+    // Neuere Expo-Versionen akzeptieren keine {uri,name,type}-Objekte im FormData ("Unsupported FormDataPart"): Datei als Blob einlesen
+    const blob = await (await fetch(uri)).blob();
+    form.append("image", blob, "scan.jpg");
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 60000); // erster Aufruf nach Pause: Server startet erst (bis ca. 30 s)
     const res = await fetch(`${SCAN_SERVER_URL.replace(/\/$/, "")}/identify?k=10`, { method: "POST", headers: { "x-app-token": SCAN_SERVER_TOKEN }, body: form, signal: ctl.signal });

@@ -1,7 +1,7 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Stack, useNavigation, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, BackHandler, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { Btn, CardImg, Field, H, Screen, Sub } from "../components/ui";
 import { FormValues, ItemForm } from "../components/ItemForm";
 import type { Variant } from "../lib/data";
@@ -248,7 +248,14 @@ export default function Scan() {
       e.preventDefault();
       if (b.pick) setPick(null); else { setLines(null); setCands([]); setMsg(""); }
     });
-    return unsub;
+    // Android-Zurück-Taste/-Geste: zuerst hier abfangen (zuverlässiger als nur beforeRemove)
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      const b = backState.current;
+      if (b.pick) { setPick(null); return true; }
+      if (b.results) { setLines(null); setCands([]); setMsg(""); return true; }
+      return false;
+    });
+    return () => { unsub(); sub.remove(); };
   }, [navigation]);
 
   if (Platform.OS === "web") {

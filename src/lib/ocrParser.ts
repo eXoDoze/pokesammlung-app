@@ -110,8 +110,12 @@ export function parseOcr(input: (string | OcrLine)[]): Parsed {
   const asianCand = cand
     .map((o) => ({ ...o, text: o.text.replace(korean ? /[^가-힯\s]/g : /[^぀-ヿ㐀-鿿ー\s]/g, " ").replace(/\s+/g, " ").trim() }))
     .filter((o) => o.text.length >= 2 && o.text.replace(/\s/g, "").length <= 9 && !/進化|进化|진화|ます|ない|いる|する|ポケモン|トレーナー|ダメージ|抵抗|弱点|にげる|たね/.test(o.text));
+  // Japanische Pokémon-Namen sind (fast immer) Katakana: Zeilen mit hohem Katakana-Anteil zuerst, Rauschen ("刊フォ") nach hinten
+  const kataShare = (t: string) => { const c = t.replace(/\s/g, ""); return c ? (c.match(/[゠-ヿ]/g) ?? []).length / c.length : 0; };
   const pool = asian ? asianCand : cand;
-  const nameLines = [...pool].sort((a, b) => (hasTop ? a.top - b.top : 0) || a.i - b.i).slice(0, 3).map((o) => o.text);
+  let nameSel = [...pool].sort((a, b) => (hasTop ? a.top - b.top : 0) || a.i - b.i).slice(0, japanese ? 5 : 3);
+  if (japanese) nameSel = nameSel.sort((a, b) => (kataShare(b.text) >= 0.8 ? 1 : 0) - (kataShare(a.text) >= 0.8 ? 1 : 0));
+  const nameLines = nameSel.map((o) => o.text);
   const tokens: string[] = [];
   for (const line of nameLines) {
     const cleaned = line
