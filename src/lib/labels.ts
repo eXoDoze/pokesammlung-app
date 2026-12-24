@@ -83,7 +83,9 @@ export function variantLabels<T extends { id: string; finish: string; subtype?: 
     const pretty = (x: string) => (isLogo(x) ? "Set-Stempel" : x.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()));
     const stampOf = (v: T) => (v.stamps ?? []).map(pretty).join(", ");
     const logoRev = (v: T) => v.finish === "reverse_holo" && (v.stamps ?? []).length > 0 && (v.stamps ?? []).every(isLogo);
-    const baseName = (v: T) => (logoRev(v) ? `${l} (Set-Stempel)` : stampOf(v) ? `${l} · ${stampOf(v)}` : l);
+    // Reverse Holo mit Set-Stempel heißt ebenfalls nur "Reverse Holo"; der Zusatz "(Set-Stempel)" erscheint nur, wenn die Karte zusätzlich ein Reverse Holo ohne Set-Stempel hat
+    const logoNeeded = g.some((x) => logoRev(x)) && g.some((x) => !logoRev(x) && !stampOf(x));
+    const baseName = (v: T) => (logoRev(v) ? (logoNeeded ? `${l} (Set-Stempel)` : l) : stampOf(v) ? `${l} · ${stampOf(v)}` : l);
     // Von Hand eingetragener echter Versionsname ersetzt "Version n"
     const nameOf = (v: T) => (v.version_name?.trim() ? `${baseName(v)} · ${v.version_name.trim()}` : baseName(v));
     if (g.length === 1) { out.set(g[0].id, nameOf(g[0])); continue; }
