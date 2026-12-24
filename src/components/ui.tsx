@@ -93,7 +93,6 @@ export function Panel({ children, style }: { children: React.ReactNode; style?: 
   return <View style={[{ backgroundColor: t.card, borderRadius: 20, padding: 16, borderColor: t.line, borderWidth: 1 }, style]}>{children}</View>;
 }
 export function CardImg({ uri, width, height, label, sub, radius = 6, fit = "contain" }: { uri?: string | null; width: number | string; height: number | string; label?: string; sub?: string | null; radius?: number; fit?: "contain" | "cover" }) {
-  const t = useTheme();
   const [failed, setFailed] = useState(false);
   useEffect(() => { setFailed(false); }, [uri]);
   if (uri && !failed) {

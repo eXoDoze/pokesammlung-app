@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { Alert, ScrollView, View } from "react-native";
+import { Alert, ScrollView } from "react-native";
 import { ItemForm, FormValues } from "../components/ItemForm";
 import { H, Panel, Screen, Sub } from "../components/ui";
 import type { Variant } from "../lib/data";

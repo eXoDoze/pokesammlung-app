@@ -5,13 +5,12 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native"
 import { CardTags } from "../../components/CardTags";
 import { Empty, H, Panel, Pill, Screen, Segmented, Stat, Sub, Thumb, Txt } from "../../components/ui";
 import { fetchItems, valueHistory, valuesForItems } from "../../lib/data";
-import { cardName, cardTags, eur, pct } from "../../lib/labels";
+import { cardTags, eur, pct } from "../../lib/labels";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
 import { useTheme } from "../../lib/theme";
 
 type Mover = { kind: string; card_id: string; name_en: string | null; image_url: string | null; price_then: number; price_now: number; change_pct: number; aus_verlauf?: boolean; variant_label?: string | null; rarity?: string | null; price_trend?: number | null; condition?: string; is_graded?: boolean; grading_company?: string; grade?: number; then_at?: string; now_at?: string };
-const dm = (s?: string) => (s ? `${s.slice(8, 10)}.${s.slice(5, 7)}.` : "");
 
 function MoverList({ rows, own }: { rows: Mover[]; own?: boolean }) {
   const t = useTheme();

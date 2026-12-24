@@ -1,13 +1,12 @@
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, View, useWindowDimensions } from "react-native";
 import { Chip, Empty, Field, Row, Screen, Sub, Txt, CardImg } from "../../components/ui";
 import { Variant, pickVariant } from "../../lib/data";
-import { FINISH_LABEL, cardName, variantLabel, setTitle } from "../../lib/labels";
+import { cardName, variantLabel, setTitle } from "../../lib/labels";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
 import { useTheme } from "../../lib/theme";
-import { useFocusEffect } from "expo-router";
 
 type Card = { id: string; number: string; name_en: string | null; name_de: string | null; name_ja: string | null; name_ko?: string | null; name_zh?: string | null; image_url: string | null; card_variants: Variant[] };
 type Entry = { key: string; card: Card; variant?: Variant; owned: boolean };

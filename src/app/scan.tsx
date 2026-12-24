@@ -11,7 +11,6 @@ import { ImageHit, identifyByImage, lastScanError, mergeImageHits, warmUpScanSer
 import { useApp } from "../lib/session";
 import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // Texterkennung läuft nur auf dem Handy (nicht im Browser)
 const ML: any = Platform.OS === "web" ? null : require("@react-native-ml-kit/text-recognition");
@@ -125,7 +124,6 @@ export default function Scan() {
   const [msg, setMsg] = useState("");
   const [torch, setTorch] = useState(false);
   const [zoom, setZoom] = useState(0);
-  const insets = useSafeAreaInsets();
   const scanId = useRef(0); // verwirft Bild-Ergebnisse eines alten Fotos
   const [serverMsg, setServerMsg] = useState("wird geweckt …");
   useEffect(() => { warmUpScanServer().then(setServerMsg); }, []);
