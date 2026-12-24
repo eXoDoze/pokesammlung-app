@@ -66,7 +66,7 @@ export default function ItemScreen() {
   const urlPlain = cardmarketUrl({ productId: v?.cardmarket_product_id ?? jaProduct, directUrl: item.cards.cardmarket_url });
   const deCond = findCond(item, cond, "DE");
   const kindLabel = val
-    ? val.kind === "zustand" ? `Günstigstes Angebot · ${conditionLabel(item.condition)} · alle Verkäufer`
+    ? val.kind === "zustand" ? `Günstigstes Angebot · ${conditionLabel(item.condition)} · alle Verkäufer${val.at ? ` · Stand ${new Date(val.at).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}` : ""}`
       : val.kind === "ab" ? "Günstigstes Angebot · alle Zustände · alle Verkäufer"
       : val.kind === "markt" ? "Cardmarket-Trend (kein günstigster Preis vorhanden)"
       : "Eigener Wert (hat Vorrang vor Cardmarket)"
