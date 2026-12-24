@@ -7,6 +7,7 @@ import { FINISH_LABEL, cardName, conditionLabel, eur, isoToDe, setTitle, stampLa
 import { useApp } from "../lib/session";
 import { useTheme } from "../lib/theme";
 import { supabase } from "../lib/supabase";
+import { Binder, fetchBinders } from "../lib/binder";
 
 export default function Bestand() {
   const params = useLocalSearchParams<{ view?: string }>();
@@ -19,6 +20,9 @@ export default function Bestand() {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [priceFilter, setPriceFilter] = useState<"alle" | "ohne" | "hand">("alle");
+  const [binderFilter, setBinderFilter] = useState<string>("alle"); // alle | keiner | irgendeiner | <Binder-ID>
+  const [binders, setBinders] = useState<Binder[]>([]);
+  const [inBinders, setInBinders] = useState<Map<string, Set<string>>>(new Map()); // Sammlungseintrag -> Binder-IDs
   const [layout, setLayout] = useState<"liste" | "raster">("liste");
   const [sort, setSort] = useState<"standard" | "az" | "za" | "preis_auf" | "preis_ab">("standard");
   const { width: winW } = useWindowDimensions();
@@ -32,6 +36,18 @@ export default function Bestand() {
     try {
       const it = await fetchItems(active.id, view === "owned" ? ["owned"] : ["sold", "traded"]);
       setItems(it); setVals(await valuesForItems(it));
+      if (view === "owned") {
+        // In welchen Bindern liegt welche Karte?
+        try {
+          setBinders(await fetchBinders(active.id));
+          const parts: string[][] = [];
+          for (let k = 0; k < it.length; k += 100) parts.push(it.slice(k, k + 100).map((x) => x.id));
+          const res = await Promise.all(parts.map((p) => supabase.from("binder_slots").select("item_id,binder_id").in("item_id", p).limit(5000)));
+          const m = new Map<string, Set<string>>();
+          for (const r of res) for (const x of (r.data ?? []) as { item_id: string; binder_id: string }[]) { if (!m.has(x.item_id)) m.set(x.item_id, new Set()); m.get(x.item_id)!.add(x.binder_id); }
+          setInBinders(m);
+        } catch { /* ohne Binder-Info weiter */ }
+      }
       // Level der Karten nachladen (steht nicht in der Sammlungsabfrage)
       const ids = [...new Set(it.map((x) => x.card_id))];
       const lv: Record<string, string> = {};
@@ -52,6 +68,12 @@ export default function Bestand() {
         if (priceFilter === "ohne" && v) return false;
         if (priceFilter === "hand" && v?.kind !== "eigen") return false;
       }
+      if (view === "owned" && binderFilter !== "alle") {
+        const b = inBinders.get(i.id);
+        if (binderFilter === "keiner" && b?.size) return false;
+        if (binderFilter === "irgendeiner" && !b?.size) return false;
+        if (binderFilter !== "keiner" && binderFilter !== "irgendeiner" && !b?.has(binderFilter)) return false;
+      }
       return !s || [i.cards.name_en, i.cards.name_de, i.cards.name_ja, i.cards.number, i.cards.sets?.name_de, i.cards.sets?.name_en].some((x) => x?.toLowerCase().includes(s));
     });
     if (sort === "standard") return out;
@@ -67,8 +89,10 @@ export default function Bestand() {
       if (pa === pb) return name(a).localeCompare(name(b), "de", { sensitivity: "base", numeric: true });
       return sort === "preis_auf" ? pa - pb : pb - pa;
     });
-  }, [items, q, vals, view, priceFilter, sort]);
+  }, [items, q, vals, view, priceFilter, sort, binderFilter, inBinders]);
   const noPriceCount = useMemo(() => items.filter((i) => !vals.get(i.id)).length, [items, vals]);
+
+  const noBinderCount = useMemo(() => items.filter((i) => !inBinders.get(i.id)?.size).length, [items, inBinders]);
 
   const sum = useMemo(() => {
     let cnt = 0, value = 0;
@@ -94,6 +118,14 @@ export default function Bestand() {
             <Chip label="Alle" on={priceFilter === "alle"} onPress={() => setPriceFilter("alle")} />
             <Chip label={`Ohne Preis (${noPriceCount})`} on={priceFilter === "ohne"} onPress={() => setPriceFilter("ohne")} />
             <Chip label="Preis von Hand" on={priceFilter === "hand"} onPress={() => setPriceFilter("hand")} />
+          </Row>
+        )}
+        {view === "owned" && (
+          <Row>
+            <Chip label="Binder: alle" on={binderFilter === "alle"} onPress={() => setBinderFilter("alle")} />
+            <Chip label={`In keinem Binder (${noBinderCount})`} on={binderFilter === "keiner"} onPress={() => setBinderFilter("keiner")} />
+            <Chip label="In einem Binder" on={binderFilter === "irgendeiner"} onPress={() => setBinderFilter("irgendeiner")} />
+            {binders.map((b) => <Chip key={b.id} label={b.name} on={binderFilter === b.id} onPress={() => setBinderFilter(b.id)} />)}
           </Row>
         )}
         <Row>
@@ -151,6 +183,7 @@ export default function Bestand() {
                     {levels[i.card_id] ? <Pill label={`Lv.${levels[i.card_id]}`} /> : null}
                     {i.is_first_edition ? <Pill label="1st Edition" tone="accent" /> : null}
                     {i.is_shadowless ? <Pill label="Shadowless" /> : null}
+                    {view === "owned" && binders.length > 0 && !inBinders.get(i.id)?.size ? <Pill label="in keinem Binder" /> : null}
                     {stampLabel(i.stamp) ? <Pill label={stampLabel(i.stamp)} /> : null}
                   </View>
                 </View>

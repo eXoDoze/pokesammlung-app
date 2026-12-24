@@ -73,6 +73,7 @@ function Gate() {
       <Stack.Screen name="binder-liste" options={{ title: "Binder" }} />
       <Stack.Screen name="binder-inhalt" options={{ title: "Binder" }} />
       <Stack.Screen name="binder-karte-waehlen" options={{ title: "Karte auswählen" }} />
+      <Stack.Screen name="binder-neue-karte" options={{ title: "Neue Karte suchen" }} />
       <Stack.Screen name="custom-card" options={{ title: "Eigene Karte anlegen" }} />
     </Stack>
   );

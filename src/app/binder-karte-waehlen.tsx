@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, Text, View } from "react-native";
-import { Chip, Empty, Field, Pill, Row, Screen, Segmented, Sub, Thumb } from "../components/ui";
+import { Btn, Chip, Empty, Field, Pill, Row, Screen, Segmented, Sub, Thumb } from "../components/ui";
 import { Slot, moveSlot, placeItem } from "../lib/binder";
 import { Item } from "../lib/data";
 import { FINISH_LABEL, cardName, conditionLabel, setTitle } from "../lib/labels";
@@ -117,6 +117,7 @@ export default function BinderKarteWaehlen() {
             <Chip label="Alle Sammlungen" on={colId === ""} onPress={() => setColId("")} />
           </Row>
         )}
+        <Btn kind="ghost" title="＋ Neue Karte im Katalog suchen und hinzufügen" onPress={() => router.push(`/binder-neue-karte?binderId=${binderId}&page=${page}&slot=${slot}` as any)} />
         <Field label="" value={q} onChangeText={setQ} placeholder="Karte suchen: Name, Nummer oder Set" />
         <Sub>Platz {Number(slot) + 1} auf Seite {Number(page) + 1} · {rows.length} Karten{tab === "platz" ? " · Tippen verschiebt die Karte hierher" : tab === "ohne" ? " · Tippen sortiert die Karte hier ein" : ""}</Sub>
       </View>
