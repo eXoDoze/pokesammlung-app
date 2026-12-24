@@ -25,6 +25,7 @@ export default function BinderInhalt() {
   const [menu, setMenu] = useState(false);
   const [jump, setJump] = useState(false);
   const [jumpTxt, setJumpTxt] = useState("");
+  const [addTxt, setAddTxt] = useState("1"); // Anzahl Seiten, die am Ende angehängt werden
   const [newName, setNewName] = useState("");
   const [flip, setFlip] = useState(true);
   const [placing, setPlacing] = useState<Item | null>(null);   // Karte von der Kartenseite, für die ein Platz gesucht wird
@@ -310,7 +311,8 @@ export default function BinderInhalt() {
           <Pressable style={{ backgroundColor: t.card, borderRadius: 18, borderColor: t.line, borderWidth: 1, padding: 16, width: "100%", maxWidth: 420, alignSelf: "center" }}>
             <Field label="Name" value={newName} onChangeText={setNewName} />
             <Btn kind="ghost" title="Umbenennen" disabled={!newName.trim() || newName.trim() === binder?.name} onPress={() => { updateBinder({ name: newName.trim() }); setMenu(false); }} />
-            {isGrid && <Btn kind="ghost" title="Seite am Ende hinzufügen" onPress={() => { updateBinder({ pages: pages + 1 }); setMenu(false); }} />}
+            {isGrid && <Field label={`Seiten hinzufügen (aktuell ${pages}, höchstens 500)`} value={addTxt} onChangeText={setAddTxt} keyboardType="number-pad" />}
+            {isGrid && (() => { const n = Math.max(0, Math.min(500 - pages, parseInt(addTxt, 10) || 0)); return <Btn kind="ghost" title={n === 1 ? "1 Seite am Ende hinzufügen" : `${n} Seiten am Ende hinzufügen`} disabled={n < 1} onPress={() => { updateBinder({ pages: pages + n }); setAddTxt("1"); setMenu(false); }} />; })()}
             {isGrid && <Btn kind="ghost" title="Letzte Seite entfernen" disabled={pages <= 1 || lastPageUsed} onPress={() => { updateBinder({ pages: pages - 1 }); if (page >= pages - 1) setPage(pages - 2); setMenu(false); }} />}
             {isGrid && lastPageUsed && pages > 1 ? <Sub>Die letzte Seite enthält Karten und kann nicht entfernt werden.</Sub> : null}
             <Btn kind="danger" title="Binder löschen" onPress={() => { setMenu(false); delBinder(); }} />
