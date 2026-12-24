@@ -2,13 +2,21 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { ItemForm, FormValues } from "../components/ItemForm";
-import { CardImg, Empty, Field, H, Panel, Screen, Sub } from "../components/ui";
+import { CardImg, Dropdown, Empty, Field, H, Panel, Screen, Sub } from "../components/ui";
 import { placeItem } from "../lib/binder";
 import type { Variant } from "../lib/data";
 import { cardName } from "../lib/labels";
 import { useApp } from "../lib/session";
 import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
+
+const REGIONS = [
+  { value: "all", label: "Alle Sprachen" },
+  { value: "international", label: "🌍 Europäisch (DE/EN/FR/ES/IT/PT)" },
+  { value: "japan", label: "🇯🇵 Japanisch" },
+  { value: "korea", label: "🇰🇷 Koreanisch" },
+  { value: "china", label: "🇨🇳 Chinesisch (vereinfacht)" },
+];
 
 type Hit = { id: string; number: string; name_en: string | null; name_de: string | null; name_ja: string | null; name_ko: string | null; name_zh: string | null; image_url: string | null; set_name: string; region: string };
 
@@ -20,6 +28,7 @@ export default function BinderNeueKarte() {
   const router = useRouter();
   const t = useTheme();
   const [q, setQ] = useState("");
+  const [region, setRegion] = useState("all");
   const [rows, setRows] = useState<Hit[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -37,14 +46,14 @@ export default function BinderNeueKarte() {
     const timer = setTimeout(async () => {
       const my = ++reqId.current;
       setBusy(true); setErr("");
-      const { data, error } = await supabase.rpc("search_cards", { p_q: term, p_region: "all", p_limit: 40, p_offset: 0 });
+      const { data, error } = await supabase.rpc("search_cards", { p_q: term, p_region: region, p_limit: 60, p_offset: 0 });
       if (my !== reqId.current) return;
       setBusy(false);
       if (error) { setErr(error.message); return; }
-      setRows((data ?? []) as Hit[]);
+      setRows(((data ?? []) as Hit[]).filter((h) => region === "all" || h.region === region));
     }, 350);
     return () => clearTimeout(timer);
-  }, [q]);
+  }, [q, region]);
 
   const choose = async (h: Hit) => {
     const { data, error } = await supabase.from("cards")
@@ -87,6 +96,7 @@ export default function BinderNeueKarte() {
     <Screen>
       <Stack.Screen options={{ title: "Neue Karte suchen" }} />
       <View style={{ padding: 16, paddingBottom: 4, maxWidth: 760, width: "100%", alignSelf: "center" }}>
+        <Dropdown label="Sprache" value={region} options={REGIONS} onChange={setRegion} />
         <Field label="" value={q} onChangeText={setQ} placeholder="Karte im Katalog suchen: Name, Nummer oder Set" autoFocus />
         {busy ? <ActivityIndicator color={t.accent} /> : null}
         {err ? <Sub>{err}</Sub> : null}
