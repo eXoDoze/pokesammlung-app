@@ -2,14 +2,17 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, Text, View } from "react-native";
 import { Chip, Empty, Field, Pill, Row, Screen, Segmented, Sub, Thumb } from "../components/ui";
-import { Slot, binderCounts, fetchSlots, moveSlot, placeItem } from "../lib/binder";
-import { Item, fetchItems } from "../lib/data";
+import { Slot, moveSlot, placeItem } from "../lib/binder";
+import { Item } from "../lib/data";
 import { FINISH_LABEL, cardName, conditionLabel, setTitle } from "../lib/labels";
 import { useApp } from "../lib/session";
 import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
 
 type Tab = "ohne" | "platz" | "sammlung";
+
+// Schlanke Abfrage nur für diese Auswahl (ohne alle Kartenvarianten) – sonst wird das Handy bei vielen Karten sehr langsam
+const PICK_SELECT = "id,quantity,finish,condition,language,is_graded,grading_company,grade,cards(id,name_en,name_de,name_ja,name_ko,name_zh,number,image_url,sets(name_en,name_de,name_ja,name_ko,name_zh,region))";
 
 // Karte für einen leeren Binder-Platz auswählen:
 //  "Ohne Platz"  = Karten, die schon im Binder liegen, aber noch keinen Platz haben (einsortieren)
@@ -34,20 +37,51 @@ export default function BinderKarteWaehlen() {
     supabase.from("binders").select("collection_id").eq("id", binderId).single().then(({ data }) => { setColId((data as any)?.collection_id ?? ""); setReady(true); });
   }, [binderId]);
 
+  const colKey = collections.map((c) => c.id).join(",");
+  const [loadErr, setLoadErr] = useState("");
+  const [reloadNr, setReloadNr] = useState(0);
+
   useEffect(() => {
     if (!ready) return;
+    let cancelled = false;
     (async () => {
-      setBusy(true);
+      setBusy(true); setLoadErr("");
       try {
-        const sl = await fetchSlots(binderId);
+        const sl: Slot[] = [];
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await supabase.from("binder_slots").select(`id,binder_id,page,slot,item_id,item:collection_items(${PICK_SELECT})`)
+            .eq("binder_id", binderId).order("page").order("slot").range(from, from + 999);
+          if (error) throw new Error(error.message);
+          sl.push(...((data ?? []) as any));
+          if (!data || data.length < 1000) break;
+        }
+        if (cancelled) return;
         setSlots(sl);
         if (!tabSet) { setTabSet(true); if (sl.some((x) => x.page == null)) setTab("ohne"); }
-        const ids = colId ? [colId] : collections.map((c) => c.id);
-        const its = (await Promise.all(ids.map((id) => fetchItems(id, ["owned"])))).flat();
-        setItems(its); setTotal(await binderCounts(its.map((i) => i.id)));
-      } catch (e: any) { Alert.alert("Fehler", e.message); } finally { setBusy(false); }
+        const ids = colId ? [colId] : colKey ? colKey.split(",") : [];
+        const its: Item[] = [];
+        for (const id of ids) {
+          for (let from = 0; ; from += 1000) {
+            const { data, error } = await supabase.from("collection_items").select(PICK_SELECT)
+              .eq("collection_id", id).eq("status", "owned").order("created_at", { ascending: false }).range(from, from + 999);
+            if (error) throw new Error(error.message);
+            its.push(...((data ?? []) as any));
+            if (!data || data.length < 1000) break;
+          }
+        }
+        if (cancelled) return;
+        // wie oft liegt jede Karte schon in Bindern (alle Binder)
+        const m = new Map<string, number>();
+        const parts: string[][] = [];
+        for (let i = 0; i < its.length; i += 100) parts.push(its.slice(i, i + 100).map((x) => x.id));
+        const res = await Promise.all(parts.map((p) => supabase.from("binder_slots").select("item_id").in("item_id", p).limit(5000)));
+        for (const r of res) for (const x of (r.data ?? []) as { item_id: string }[]) m.set(x.item_id, (m.get(x.item_id) ?? 0) + 1);
+        if (cancelled) return;
+        setItems(its); setTotal(m);
+      } catch (e: any) { if (!cancelled) setLoadErr(e?.message ?? "Unbekannter Fehler"); } finally { if (!cancelled) setBusy(false); }
     })();
-  }, [ready, colId, collections, binderId]);
+    return () => { cancelled = true; };
+  }, [ready, colId, colKey, binderId, reloadNr]);
 
   const placedCount = useMemo(() => { const m = new Map<string, number>(); for (const s of slots) m.set(s.item_id, (m.get(s.item_id) ?? 0) + 1); return m; }, [slots]);
   const nOhne = slots.filter((s) => s.page == null).length;
@@ -88,7 +122,8 @@ export default function BinderKarteWaehlen() {
       </View>
       <FlatList data={rows} keyExtractor={(r) => r.key} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
         contentContainerStyle={{ padding: 16, paddingTop: 4, maxWidth: 760, width: "100%", alignSelf: "center" }}
-        ListEmptyComponent={<Empty text={busy ? "Lade …" : tab === "ohne" ? "Keine Karten ohne Platz. Füge unter „Sammlung“ welche hinzu." : tab === "sammlung" ? "Keine passende Karte (Karten, die schon so oft in Bindern liegen wie du sie besitzt, werden hier ausgeblendet)." : "Keine passende Karte."} />}
+        ListEmptyComponent={loadErr ? <Pressable onPress={() => setReloadNr((n) => n + 1)}><Empty text={`Laden fehlgeschlagen: ${loadErr}\nTippen zum erneuten Versuch.`} /></Pressable> : <Empty text={busy ? "Lade …" : tab === "ohne" ? "Keine Karten ohne Platz. Füge unter „Sammlung“ welche hinzu." : tab === "sammlung" ? "Keine passende Karte (Karten, die schon so oft in Bindern liegen wie du sie besitzt, werden hier ausgeblendet)." : "Keine passende Karte."} />}
+        initialNumToRender={12} maxToRenderPerBatch={12} windowSize={7} removeClippedSubviews
         renderItem={({ item: r }) => {
           const i = r.item, n = total.get(i.id) ?? placedCount.get(i.id) ?? 0, sr = r.slotRow;
           return (
