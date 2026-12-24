@@ -93,11 +93,19 @@ export function variantLabels<T extends { id: string; finish: string; subtype?: 
     for (const sub of byStamp.values()) {
       if (sub.length === 1) { out.set(sub[0].id, nameOf(sub[0])); continue; }
       const sorted = [...sub].sort((a, b) => (a.cardmarket_product_id ?? 0) - (b.cardmarket_product_id ?? 0));
-      // Varianten mit eigenem Namen bekommen keine Nummer; nur die übrigen werden weiter durchnummeriert
+      // Varianten mit eigenem Namen bekommen keine Nummer. Bleibt neben benannten genau eine unbenannte übrig,
+      // ist das die "normale" Ausführung und heißt einfach wie die Ausführung (ohne "Version n").
+      const unnamed = sorted.filter((v) => !v.version_name?.trim());
+      const namedCount = sorted.length - unnamed.length;
       // Versionsnummer von Cardmarket verwenden, wenn sie bei allen vorhanden und verschieden ist (so heißt die Version dort auch)
-      const nums = sorted.map((v) => v.cm_version ?? null);
+      const nums = unnamed.map((v) => v.cm_version ?? null);
       const useCm = nums.every((n) => n != null) && new Set(nums).size === nums.length;
-      sorted.forEach((v, i) => out.set(v.id, v.version_name?.trim() ? nameOf(v) : `${baseName(v)} · Version ${useCm ? nums[i] : i + 1}`));
+      for (const v of sorted) {
+        if (v.version_name?.trim()) { out.set(v.id, nameOf(v)); continue; }
+        if (namedCount > 0 && unnamed.length === 1) { out.set(v.id, baseName(v)); continue; }
+        const i = unnamed.indexOf(v);
+        out.set(v.id, `${baseName(v)} · Version ${useCm ? nums[i] : i + 1}`);
+      }
     }
   }
   return out;
