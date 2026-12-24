@@ -145,6 +145,7 @@ export default function Scan() {
   const [zoom, setZoom] = useState(0);
   const scanId = useRef(0); // verwirft Bild-Ergebnisse eines alten Fotos
   const [serverMsg, setServerMsg] = useState("wird geweckt …");
+  const [imgBusy, setImgBusy] = useState(false); // Bildabgleich läuft noch: Reihenfolge der Liste kann sich gleich ändern
   useEffect(() => { warmUpScanServer().then(setServerMsg); }, []);
 
   const evaluate = async (ol: OcrLine[], imgs: ImageHit[] = []) => {
@@ -167,15 +168,18 @@ export default function Scan() {
       // die Bild-Treffer werden danach eingearbeitet, sobald der Server geantwortet hat
       const id = ++scanId.current;
       const imgsP = identifyByImage(pic.uri);
+      setImgBusy(true);
       await evaluate(await readText(pic.uri, mode));
       setBusy(false);
       const imgs = await imgsP;
       if (id === scanId.current) {
+        setImgBusy(false);
         if (imgs.length) setCands((cur) => mergeImageHits(cur, imgs));
         setServerMsg(lastScanError ? `Fehler: ${lastScanError}` : `ok (${imgs.length} Bild-Treffer)`);
       }
       return;
     } catch (e: any) { setMsg(e?.message ?? "Foto fehlgeschlagen"); }
+    setImgBusy(false);
     setBusy(false);
   };
 
@@ -317,6 +321,7 @@ export default function Scan() {
           <Field label="Nummer (Pokédex-Nr. „No. 049“ → 49 · Kartennummer 123/456 · Promo 091/PCG-P oder BW83)" value={manualNum} onChangeText={setManualNum} onSubmitEditing={manualSearch} />
           <Btn kind="ghost" title="Suchen" onPress={manualSearch} />
           {busy && <ActivityIndicator color={t.accent} style={{ marginVertical: 12 }} />}
+          {imgBusy && !busy && <Sub style={{ marginVertical: 8 }}>⏳ Bildabgleich läuft noch – die Reihenfolge kann sich gleich ändern.</Sub>}
           {!busy && cands.length === 0 && <Sub style={{ marginVertical: 12 }}>Keine passende Karte gefunden. Passe den Suchbegriff an oder fotografiere noch einmal.</Sub>}
           {cands.map(({ hit: h }) => (
             <View key={h.id} style={{ flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: t.card, borderColor: t.line, borderWidth: 1, borderRadius: 14, padding: 10, marginBottom: 10 }}>
