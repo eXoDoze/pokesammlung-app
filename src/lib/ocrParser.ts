@@ -26,7 +26,7 @@ const STOP = new Set([
   "弱点", "抵抗", "撤退", "宝可梦", "训练家", "能量", "포켓몬", "트레이너", "에너지",
 ]);
 
-export type OcrLine = { text: string; h?: number };
+export type OcrLine = { text: string; h?: number; top?: number };
 // Zeilen, die nie zum Namen gehören (Copyright, Illustrator, Regeltext-Kopfzeilen)
 const JUNK = /\b[ilhd]{0,2}lus\b|\bi?llus|©|nintendo|creatures|game\s*freak|illus|pokernon|pok[eé]mon\s*\/|entwickelt|evolves|schw[aä]che|weakness|resist|r[uü]ckzug|retreat|w[aä]hrend|during/i;
 
@@ -97,10 +97,14 @@ export function parseOcr(input: (string | OcrLine)[]): Parsed {
   // Namensteile: die höchsten (größten) Textzeilen, ohne Copyright/Regeltext; ohne Höhenangabe die ersten Zeilen
   const hasH = ocr.some((o) => o.h);
   const cand = ocr
-    .map((o, i) => ({ text: norm(o.text), h: o.h ?? 0, i }))
+    .map((o, i) => ({ text: norm(o.text), h: o.h ?? 0, top: o.top ?? 0, i }))
     .map((o) => ({ ...o, text: o.text.replace(TYPE_WORD, "").trim() }))
     .filter((o) => o.text && !HP_LINE.test(o.text) && !JUNK.test(o.text) && /\p{L}{3}/u.test(o.text));
-  const nameLines = (hasH ? [...cand].sort((a, b) => b.h - a.h || a.i - b.i).slice(0, 4) : cand.slice(0, 8)).map((o) => o.text);
+  // Der Name steht immer oben auf der Karte: nur die obersten Zeilen kommen in Frage (Attackennamen wie "Mudslide" stehen weiter unten und sind oft größer gedruckt);
+  // unter diesen obersten Zeilen zählt dann die Schriftgröße
+  const hasTop = ocr.some((o) => o.top != null);
+  const upper = hasTop ? [...cand].sort((a, b) => a.top - b.top || a.i - b.i).slice(0, 5) : cand;
+  const nameLines = (hasH ? [...upper].sort((a, b) => b.h - a.h || a.i - b.i).slice(0, 4) : upper.slice(0, 8)).map((o) => o.text);
   const tokens: string[] = [];
   for (const line of nameLines) {
     const cleaned = line

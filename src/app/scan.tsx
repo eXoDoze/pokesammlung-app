@@ -27,7 +27,7 @@ async function readText(uri: string, mode: Mode): Promise<OcrLine[]> {
   const run = async (script?: any) => {
     try {
       const r = script ? await ML.default.recognize(uri, script) : await ML.default.recognize(uri);
-      for (const b of r.blocks ?? []) for (const l of b.lines ?? []) lines.push({ text: l.text, h: l.frame?.height ?? l.bounds?.height });
+      for (const b of r.blocks ?? []) for (const l of b.lines ?? []) lines.push({ text: l.text, h: l.frame?.height ?? l.bounds?.height, top: l.frame?.top ?? l.bounds?.top });
     } catch { /* Schrift nicht verfügbar: ignorieren */ }
   };
   await run(); // Latein
