@@ -2,10 +2,13 @@ import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as Updates from "expo-updates";
 import React, { useEffect, useRef } from "react";
-import { ActivityIndicator, Alert, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
 import { AppProvider, useApp } from "../lib/session";
 import { useTheme } from "../lib/theme";
 import { warmUpScanServer } from "../lib/imageScan";
+import { installiereFehlerbericht, meldeFehler } from "../lib/fehlerbericht";
+
+installiereFehlerbericht();
 
 // Beim Start nach App-Updates suchen, im Hintergrund laden und dann fragen: später oder jetzt neu starten.
 function UpdatePrompt() {
@@ -72,6 +75,20 @@ function Gate() {
       <Stack.Screen name="binder-karte-waehlen" options={{ title: "Karte auswählen" }} />
       <Stack.Screen name="custom-card" options={{ title: "Eigene Karte anlegen" }} />
     </Stack>
+  );
+}
+
+// Fängt Darstellungsfehler einzelner Seiten ab, meldet sie und bietet "Nochmal versuchen" statt eines weißen Bildschirms
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  useEffect(() => { meldeFehler(error, "seite"); }, [error]);
+  return (
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: "#1a1040" }}>
+      <Text style={{ color: "#fff", fontSize: 18, fontWeight: "700", marginBottom: 8 }}>Hier ist etwas schiefgelaufen</Text>
+      <Text style={{ color: "#c9c2f0", textAlign: "center", marginBottom: 16 }}>Der Fehler wurde automatisch gemeldet.</Text>
+      <Pressable onPress={() => { retry().catch(() => {}); }} style={{ backgroundColor: "#8b6cf0", paddingVertical: 12, paddingHorizontal: 24, borderRadius: 24 }}>
+        <Text style={{ color: "#fff", fontWeight: "700" }}>Nochmal versuchen</Text>
+      </Pressable>
+    </View>
   );
 }
 
