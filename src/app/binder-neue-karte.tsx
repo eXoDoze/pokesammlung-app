@@ -2,7 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { ItemForm, FormValues } from "../components/ItemForm";
-import { CardImg, Dropdown, Empty, Field, H, Panel, Screen, Sub } from "../components/ui";
+import { Btn, CardImg, Dropdown, Empty, Field, H, Panel, Screen, Sub } from "../components/ui";
 import { placeItem } from "../lib/binder";
 import type { Variant } from "../lib/data";
 import { cardName } from "../lib/labels";
@@ -18,7 +18,8 @@ const REGIONS = [
   { value: "china", label: "🇨🇳 Chinesisch (vereinfacht)" },
 ];
 
-type Hit = { id: string; number: string; name_en: string | null; name_de: string | null; name_ja: string | null; name_ko: string | null; name_zh: string | null; image_url: string | null; set_name: string; region: string };
+type Hit = { id: string; number: string; name_en: string | null; name_de: string | null; name_ja: string | null; name_ko: string | null; name_zh: string | null; image_url: string | null; set_name: string; region: string; total?: number };
+const PAGE = 40;
 
 // Neue Karte direkt aus dem Binder: im Kartenkatalog suchen, Variante/Zustand wählen →
 // die Karte wird der Sammlung hinzugefügt UND auf den gewählten Binder-Platz gelegt.
@@ -31,6 +32,8 @@ export default function BinderNeueKarte() {
   const [region, setRegion] = useState("all");
   const [rows, setRows] = useState<Hit[]>([]);
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(true);
+  const [total, setTotal] = useState(0);
   const [err, setErr] = useState("");
   const [card, setCard] = useState<any>(null);
   const [colId, setColId] = useState("");
@@ -40,20 +43,28 @@ export default function BinderNeueKarte() {
     supabase.from("binders").select("collection_id").eq("id", binderId).single().then(({ data }) => setColId((data as any)?.collection_id ?? active?.id ?? ""));
   }, [binderId, active]);
 
+  const load = async (term: string, reg: string, offset: number) => {
+    const my = ++reqId.current;
+    setBusy(true); setErr("");
+    const { data, error } = await supabase.rpc("search_cards", { p_q: term, p_region: reg, p_limit: PAGE, p_offset: offset });
+    if (my !== reqId.current) return;
+    setBusy(false);
+    if (error) { setErr(error.message); return; }
+    const all = (data ?? []) as Hit[];
+    const list = all.filter((h) => reg === "all" || h.region === reg);
+    setDone(all.length < PAGE);
+    if (offset === 0) setTotal(Number(all[0]?.total ?? all.length));
+    setRows((prev) => (offset === 0 ? list : [...prev, ...list]));
+  };
+
   useEffect(() => {
     const term = q.trim();
-    if (term.length < 2) { reqId.current++; setRows([]); setBusy(false); setErr(""); return; }
-    const timer = setTimeout(async () => {
-      const my = ++reqId.current;
-      setBusy(true); setErr("");
-      const { data, error } = await supabase.rpc("search_cards", { p_q: term, p_region: region, p_limit: 60, p_offset: 0 });
-      if (my !== reqId.current) return;
-      setBusy(false);
-      if (error) { setErr(error.message); return; }
-      setRows(((data ?? []) as Hit[]).filter((h) => region === "all" || h.region === region));
-    }, 350);
+    if (term.length < 2) { reqId.current++; setRows([]); setBusy(false); setErr(""); setDone(true); setTotal(0); return; }
+    const timer = setTimeout(() => load(term, region, 0), 350);
     return () => clearTimeout(timer);
-  }, [q, region]);
+  }, [q, region]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const more = () => { if (!busy && !done && rows.length > 0) load(q.trim(), region, rows.length); };
 
   const choose = async (h: Hit) => {
     const { data, error } = await supabase.from("cards")
@@ -96,13 +107,18 @@ export default function BinderNeueKarte() {
     <Screen>
       <Stack.Screen options={{ title: "Neue Karte suchen" }} />
       <View style={{ padding: 16, paddingBottom: 4, maxWidth: 760, width: "100%", alignSelf: "center" }}>
-        <Dropdown label="Sprache" value={region} options={REGIONS} onChange={setRegion} />
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10, marginBottom: 8 }}>
+          <Dropdown label="Sprache" value={region} options={REGIONS} onChange={setRegion} />
+          <Text style={{ color: t.sub, fontSize: 12, paddingBottom: 12, minWidth: 90, textAlign: "right" }}>{rows.length ? `${total.toLocaleString("de-DE")} Karten` : ""}</Text>
+        </View>
         <Field label="" value={q} onChangeText={setQ} placeholder="Karte im Katalog suchen: Name, Nummer oder Set" autoFocus />
         {busy ? <ActivityIndicator color={t.accent} /> : null}
         {err ? <Sub>{err}</Sub> : null}
       </View>
       <FlatList data={rows} keyExtractor={(h) => h.id} keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 16, paddingTop: 4, maxWidth: 760, width: "100%", alignSelf: "center" }}
+        onEndReached={more} onEndReachedThreshold={0.6}
+        ListFooterComponent={busy && rows.length > 0 ? <ActivityIndicator color={t.accent} style={{ marginVertical: 16 }} /> : (rows.length > 0 && !done ? <Btn title={`Weitere laden (${rows.length} von ${total.toLocaleString("de-DE")})`} onPress={more} /> : undefined)}
         ListEmptyComponent={<Empty text={q.trim().length < 2 ? "Mindestens 2 Zeichen eingeben." : busy ? "Suche …" : "Keine Karte gefunden."} />}
         renderItem={({ item: h }) => (
           <Pressable onPress={() => choose(h)} style={{ marginBottom: 10 }}>
