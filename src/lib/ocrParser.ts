@@ -106,8 +106,8 @@ export function parseOcr(input: (string | OcrLine)[]): Parsed {
   const hasTop = ocr.some((o) => o.top != null);
   // Asiatische Karte: der Name steht in Schriftzeichen. Die lateinische Erkennung liefert dort nur Buchstabensalat ("EVNS--FEtat"), der nicht als Name taugen darf.
   const asian = japanese || korean || han;
-  const asianCand = cand.filter((o) => CJK.test(o.text) && !/進化|进化|진화|たね|ポケモン|トレーナー/.test(o.text.slice(0, 3)));
-  const pool = asian && asianCand.length ? asianCand : cand;
+  const asianCand = cand.filter((o) => (korean ? /[가-힯]/ : /[぀-ヿ㐀-鿿]/).test(o.text) && !(korean ? /[A-Za-z]/ : /[가-힯A-Za-z]/).test(o.text) && !/進化|进化|진화|たね|ポケモン|トレーナー/.test(o.text.slice(0, 3)));
+  const pool = asian ? asianCand : cand;
   const nameLines = [...pool].sort((a, b) => (hasTop ? a.top - b.top : 0) || a.i - b.i).slice(0, 3).map((o) => o.text);
   const tokens: string[] = [];
   for (const line of nameLines) {
