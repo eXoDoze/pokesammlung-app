@@ -136,6 +136,7 @@ export default function ItemScreen() {
           <Pressable onPress={() => router.push(`/set/${encodeURIComponent(item.cards.set_id)}`)}><Pill label={`${setTitle(item.cards.sets as any)} ›`} tone="accent" /></Pressable>
           {item.cards.number ? <Pill label={`#${item.cards.number}`} /> : null}
           {rarity && rarity !== "None" ? <Pill label={rarity} /> : null}
+          {item.self_pulled ? <Pill label="🎁 selbst gezogen" tone="good" /> : null}
           <CardTags card={{ name_en: item.cards.name_en, rarity }} />
         </View>
 
