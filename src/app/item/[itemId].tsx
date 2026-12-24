@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, View } from "react-native";
 import { BinderZuweisen } from "../../components/BinderZuweisen";
 import { CardTags } from "../../components/CardTags";
+import { HoloFoil } from "../../components/HoloFoil";
 import { FormValues, ItemForm } from "../../components/ItemForm";
 import { bildQuelle, Btn, CardImg, Field, H, Panel, Pill, Screen, Segmented, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, ITEM_SELECT, Item, PriceRow, Value, findCond, latestCondPrices, latestPrices, priceGuideFits, valuesForItems, jaLinkProduct, pickVariant } from "../../lib/data";
@@ -123,7 +124,10 @@ export default function ItemScreen() {
       <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: "center", borderRadius: 24, paddingVertical: 20, backgroundColor: `hsl(${hueFor(item.cards.set_id)}, 42%, 17%)` }}>
           {item.cards.image_url
-            ? <Image source={bildQuelle(item.cards.image_url)} style={{ width: 240, height: 336 }} contentFit="contain" />
+            ? <View style={{ width: 240, height: 336 }}>
+                <Image source={bildQuelle(item.cards.image_url)} style={{ width: 240, height: 336 }} contentFit="contain" />
+                {/^(reverse_holo|holo|cosmos_holo|cracked_ice_holo)$/.test(item.finish ?? "") ? <HoloFoil width={240} height={336} /> : null}
+              </View>
             : <CardImg uri={null} width={240} height={336} radius={12} label={cardName(item.cards)} />}
         </View>
         <Txt bold style={{ fontSize: 22, marginTop: 14 }}>{item.quantity > 1 ? `${item.quantity}× ` : ""}{cardName(item.cards)}</Txt>
