@@ -181,7 +181,7 @@ export default function Scan() {
     [...nameHits, ...dexHits, ...numHits, ...codeHits].forEach((h) => { if (!map.has(h.id)) map.set(h.id, h); });
     let all = [...map.values()];
     // Name genau gefunden (z. B. "Mew"): Treffer mit nur ähnlichem Namen ("Mewtu") ausblenden, es sei denn, sie passen über die Nummer
-    if (manual.trim().length >= 2) { const ex = all.filter((h) => exactName(h, [manual.trim()])); if (ex.length > 0) all = ex; }
+    if (manual.trim().length >= 2) { const ex = all.filter((h) => exactName(h, [manual.trim()]) || (nrIds.has(h.id) && nameIn(h, manual))); if (ex.length > 0) all = ex; }
     // Set-Kürzel (z. B. 151C) passt zu einem Treffer mit gleicher Nummer: andere Sets mit gleicher Nummer ausblenden
     const codeSet = (h: Hit) => (h.set_id.includes(":") ? h.set_id.split(":")[1] : h.set_id).toUpperCase();
     const numSet = new Set(numHits.map((h) => h.id));

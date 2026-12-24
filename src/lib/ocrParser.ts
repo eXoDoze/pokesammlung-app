@@ -171,5 +171,8 @@ export function scoreHit(h: Hit, p: Parsed, matchedTokens: number): number {
 export function exactName(h: Hit, tokens: string[]): boolean {
   const f = (x: string) => String(x).replace(/\s+-\s+\d+\/[\w-]+$/, "").normalize("NFKC").toLowerCase().replace(/[\s'’.\-]/g, "");
   const names = [h.name_en, h.name_de, h.name_ja, h.name_ko, h.name_zh].filter(Boolean).map((x) => f(String(x)));
-  return tokens.some((tk) => tk.trim().length >= 2 && names.includes(f(tk)));
+  // Regelkasten-Zusatz am Namensende ("Chillabell-ex", "Mew V", "Glurak VMAX") zählt nicht als anderer Name: gelesen wird oft nur der Name ohne Zusatz
+  const base = (x: string) => x.replace(/(vstar|vmax|gx|ex|v)$/, "");
+  const baseNames = names.map(base);
+  return tokens.some((tk) => tk.trim().length >= 2 && (names.includes(f(tk)) || (base(f(tk)).length >= 3 && baseNames.includes(base(f(tk))))));
 }
