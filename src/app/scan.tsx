@@ -302,9 +302,14 @@ export default function Scan() {
                 <Text numberOfLines={1} style={{ color: t.sub, fontSize: 12 }}>{h.set_name}</Text>
                 <Text numberOfLines={1} style={{ color: t.sub, fontSize: 12 }}>{[h.number ? `#${h.number}` : null, h.rarity].filter(Boolean).join(" · ")}</Text>
               </View>
-              <Pressable onPress={() => choose(h)} style={{ backgroundColor: t.accent, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 }}>
-                <Text style={{ color: t.accentText, fontWeight: "700" }}>+ Hinzufügen</Text>
-              </Pressable>
+              <View style={{ gap: 6 }}>
+                <Pressable onPress={() => choose(h)} style={{ backgroundColor: t.accent, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 }}>
+                  <Text style={{ color: t.accentText, fontWeight: "700", textAlign: "center" }}>+ Hinzufügen</Text>
+                </Pressable>
+                <Pressable onPress={() => router.push(`/card/${encodeURIComponent(h.id)}`)} style={{ borderColor: t.accent, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}>
+                  <Text style={{ color: t.text, fontWeight: "700", textAlign: "center" }}>Karte & Preis</Text>
+                </Pressable>
+              </View>
             </View>
           ))}
           <Btn kind="ghost" title="Zurück zur Kamera" onPress={() => { setLines(null); setCands([]); setMsg(""); }} />
