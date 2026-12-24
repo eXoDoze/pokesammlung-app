@@ -11,6 +11,7 @@ export type Parsed = {
   dex?: number;                                 // Pokédex-Nummer, auf alten japanischen Karten unten rechts als "No. 049"
   japanese?: boolean;                           // Text enthält Kana (japanische Karte)
   korean?: boolean;                             // Text enthält Hangul (koreanische Karte)
+  lines: string[];                              // alle gelesenen Zeilen (für den unscharfen Namensabgleich)
   han?: boolean;                                // Text enthält chinesische Schriftzeichen ohne Kana/Hangul (chinesisch, taiwanesisch, ggf. japanisch)
 };
 
@@ -119,7 +120,7 @@ export function parseOcr(input: (string | OcrLine)[]): Parsed {
   }
   // "梦幻ex" / "ミュウex": zusätzlich ohne Zusatz suchen
   for (const tk of [...tokens]) { const m = tk.match(/^([㐀-鿿぀-ヿ]{2,}?)(?:ex|EX|GX|VMAX|VSTAR|V)$/); if (m && !tokens.includes(m[1])) tokens.push(m[1]); }
-  return { numbers, codes, tokens: tokens.slice(0, 6), hp, year, suffix, artist, dex, japanese, korean, han };
+  return { numbers, codes, lines, tokens: tokens.slice(0, 6), hp, year, suffix, artist, dex, japanese, korean, han };
 }
 
 export type Hit = {
@@ -175,4 +176,41 @@ export function exactName(h: Hit, tokens: string[]): boolean {
   const base = (x: string) => x.replace(/(vstar|vmax|gx|ex|v)$/, "");
   const baseNames = names.map(base);
   return tokens.some((tk) => tk.trim().length >= 2 && (names.includes(f(tk)) || (base(f(tk)).length >= 3 && baseNames.includes(base(f(tk))))));
+}
+
+
+// ---- Namensabgleich über den gesamten gelesenen Text (unscharf) ----
+const letters = (x: string) => x.normalize("NFKC").toLowerCase().replace(/[^\p{L}]/gu, "");
+function lev(a: string, b: string): number {
+  if (a === b) return 0;
+  const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
+/** Wie gut passt der Kartenname zu IRGENDEINER gelesenen Zeile? 0 = gar nicht, bis 40 = der Name steht (fast) genau im Text. Toleriert Lesefehler und Zusätze wie "ex" / "-ex". */
+export function nameMatchScore(h: Hit, ocrLines: string[]): number {
+  const names = [h.name_de, h.name_en, h.name_ja, h.name_ko, h.name_zh].filter(Boolean)
+    .map((x) => letters(String(x).replace(/\s+-\s+\d+\/[\w-]+$/, "")).replace(/(vstar|vmax|gx|ex|v)$/, ""))
+    .filter((x) => x.length >= 2);
+  if (!names.length) return 0;
+  const lineForms = ocrLines.map(letters).filter(Boolean);
+  const words = ocrLines.flatMap((l) => l.normalize("NFKC").split(/[^\p{L}]+/u)).map((w) => w.toLowerCase()).filter((w) => w.length >= 3);
+  let best = 0;
+  for (const nm of names) {
+    const cjk = /[぀-ヿ㐀-鿿가-힯]/.test(nm);
+    if (lineForms.some((l) => l.includes(nm))) best = Math.max(best, 40);                      // Name steht im Text (auch zusammengeklebt: "ChillabellX")
+    else if (!cjk && nm.length >= 4) {
+      for (const w of words) {
+        const d = lev(w, nm);
+        if (d <= Math.floor(nm.length / 5)) best = Math.max(best, 30);                           // ein, bei langen Namen zwei Lesefehler
+        else if (w.length > nm.length && w.startsWith(nm.slice(0, Math.max(4, nm.length - 1)))) best = Math.max(best, 22); // Name plus angeklebter Rest
+      }
+    }
+  }
+  return best;
 }

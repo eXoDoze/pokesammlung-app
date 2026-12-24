@@ -5,7 +5,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View } from "
 import { Btn, CardImg, Field, H, Screen, Sub } from "../components/ui";
 import { FormValues, ItemForm } from "../components/ItemForm";
 import type { Variant } from "../lib/data";
-import { Hit, OcrLine, Parsed, allowedRegions, exactName, parseOcr, scoreHit } from "../lib/ocrParser";
+import { Hit, OcrLine, Parsed, allowedRegions, exactName, nameMatchScore, parseOcr, scoreHit } from "../lib/ocrParser";
 import { cardName } from "../lib/labels";
 import { ImageHit, identifyByImage, lastScanError, mergeImageHits, warmUpScanServer } from "../lib/imageScan";
 import { useApp } from "../lib/session";
@@ -31,10 +31,11 @@ async function readText(uri: string, mode: Mode): Promise<OcrLine[]> {
     } catch { /* Schrift nicht verfügbar: ignorieren */ }
   };
   await run(); // Latein
-  // Alle Schriften nacheinander lesen (Latein, Japanisch, Chinesisch, Koreanisch): eine Sprachauswahl ist nicht mehr nötig
-  await run(T.JAPANESE);
-  await run(T.CHINESE);
-  await run(T.KOREAN);
+  // Viele lateinische Wörter gelesen = europäische Karte: die langsamen asiatischen Durchläufe sind dann überflüssig (spart den Großteil der Wartezeit)
+  const latinWords = lines.reduce((n, l) => n + (l.text.match(/\p{Script=Latin}{3,}/gu)?.length ?? 0), 0);
+  if (latinWords < 12) {
+    await Promise.all([run(T.JAPANESE), run(T.CHINESE), run(T.KOREAN)]);
+  }
   const seen = new Set<string>();
   return lines.filter((l) => (seen.has(l.text) ? false : (seen.add(l.text), true)));
 }
@@ -66,9 +67,21 @@ function nameIn(h: Hit, text: string): boolean {
   return [x.name_en, x.name_de, x.name_ja, x.name_ko, x.name_zh].some((n) => n && String(n).toLowerCase().includes(w));
 }
 
-async function findCandidates(p: Parsed): Promise<Cand[]> {
+async function findCandidates(p: Parsed): Promise<Cand[] & { confident?: boolean }> {
   const regions = allowedRegions(p);
   const regionOk = (hits: Hit[]) => hits.filter((h) => regions.includes(h.region));
+  // Schneller Weg: Kartennummer + Gesamtzahl ("073/086") liefern nur eine Handvoll Karten; der Name wird danach unscharf gegen ALLEN gelesenen Text geprüft.
+  // So ist es egal, welches Wort die Texterkennung als "Namen" gewählt hat oder ob sie "Chillabell-ex" als "ChillabellX" liest.
+  if (p.numbers.some((n) => n.total && /^\d+$/.test(n.total))) {
+    const numLists = await Promise.all(p.numbers.filter((n) => n.total && /^\d+$/.test(n.total)).slice(0, 3).map(async (n) => regionOk(await byNumber(n.num, n.total ?? ""))));
+    const seenN = new Set<string>();
+    const numHits = numLists.flat().filter((h) => (seenN.has(h.id) ? false : (seenN.add(h.id), true)));
+    const withName = numHits.map((hit) => ({ hit, fz: nameMatchScore(hit, p.lines) }));
+    if (withName.some((x) => x.fz >= 22)) {
+      const out: Cand[] = withName.map(({ hit, fz }) => ({ hit, score: fz * 3 + scoreHit(hit, p, 1) + 12 })).sort((a, b) => b.score - a.score);
+      return Object.assign(out.slice(0, 30), { confident: true });
+    }
+  }
   const queries = [...p.tokens.slice(0, 4), ...p.codes.slice(0, 2)];
   const found = new Map<string, { hit: Hit; n: number }>();
   const [results, numResults, dexHits] = await Promise.all([
@@ -134,7 +147,9 @@ export default function Scan() {
     setLines(ls);
     setManualNum(p.dex ? String(p.dex) : (p.numbers[0] ? `${p.numbers[0].num}${p.numbers[0].total ? "/" + p.numbers[0].total : ""}` : "")); // Codes werden nur zum Bewerten genutzt, nicht eingetragen (Texterkennung liefert dort oft Müll)
     setManual(p.tokens.slice(0, 1).join(" ")); // nur der größte Text (Name); mehrere Wörter würden die Suche einengen
-    setCands(mergeImageHits(await findCandidates(p), imgs));
+    const found = await findCandidates(p);
+    if (found.confident && found[0]) setManual(cardName(found[0].hit)); // sicher über Nummer + Name erkannt: Suchfeld zeigt den richtigen Namen
+    setCands(mergeImageHits(found, imgs));
   };
 
   const snap = async () => {
