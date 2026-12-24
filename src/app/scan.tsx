@@ -242,7 +242,7 @@ export default function Scan() {
   const backState = useRef({ pick: false, results: false });
   backState.current = { pick: !!pick, results: lines !== null };
   useEffect(() => {
-    const unsub = navigation.addListener("beforeRemove", (e: any) => {
+    const unsub = (navigation as any).addListener("beforeRemove", (e: any) => {
       const b = backState.current;
       if (!b.pick && !b.results) return;
       e.preventDefault();
