@@ -104,7 +104,11 @@ export function parseOcr(input: (string | OcrLine)[]): Parsed {
   // Nur die obersten drei Zeilen kommen in Frage und werden in dieser Reihenfolge gelesen: Attackennamen wie "Mudslide" stehen weiter unten und sind oft groß gedruckt,
   // deshalb entscheidet hier die Position und nicht die Schriftgröße.
   const hasTop = ocr.some((o) => o.top != null);
-  const nameLines = [...cand].sort((a, b) => (hasTop ? a.top - b.top : 0) || a.i - b.i).slice(0, 3).map((o) => o.text);
+  // Asiatische Karte: der Name steht in Schriftzeichen. Die lateinische Erkennung liefert dort nur Buchstabensalat ("EVNS--FEtat"), der nicht als Name taugen darf.
+  const asian = japanese || korean || han;
+  const asianCand = cand.filter((o) => CJK.test(o.text) && !/進化|进化|진화|たね|ポケモン|トレーナー/.test(o.text.slice(0, 3)));
+  const pool = asian && asianCand.length ? asianCand : cand;
+  const nameLines = [...pool].sort((a, b) => (hasTop ? a.top - b.top : 0) || a.i - b.i).slice(0, 3).map((o) => o.text);
   const tokens: string[] = [];
   for (const line of nameLines) {
     const cleaned = line

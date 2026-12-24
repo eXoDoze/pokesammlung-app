@@ -1,5 +1,5 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useNavigation, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { Btn, CardImg, Field, H, Screen, Sub } from "../components/ui";
@@ -236,6 +236,20 @@ export default function Scan() {
     setMsg(`✓ ${cardName(pick.hit)} hinzugefügt – nächste Karte`);
     setPick(null); setLines(null); setCands([]); setManual("");
   };
+
+  // Zurück-Taste (Handy-Taste, Wischgeste und Pfeil oben): erst aus Hinzufügen-Formular / Ergebnisliste zurück zur Kamera, erst dann aus dem Scanner heraus
+  const navigation = useNavigation();
+  const backState = useRef({ pick: false, results: false });
+  backState.current = { pick: !!pick, results: lines !== null };
+  useEffect(() => {
+    const unsub = navigation.addListener("beforeRemove", (e: any) => {
+      const b = backState.current;
+      if (!b.pick && !b.results) return;
+      e.preventDefault();
+      if (b.pick) setPick(null); else { setLines(null); setCands([]); setMsg(""); }
+    });
+    return unsub;
+  }, [navigation]);
 
   if (Platform.OS === "web") {
     return <Screen><Stack.Screen options={{ title: "Karte scannen" }} /><Sub style={{ padding: 16 }}>Der Scanner funktioniert nur in der App auf dem Handy. Im Browser kannst du die Suche benutzen.</Sub></Screen>;
