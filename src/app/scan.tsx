@@ -203,7 +203,7 @@ export default function Scan() {
   const [pick, setPick] = useState<{ hit: Hit; variants: Variant[] } | null>(null);
   const choose = async (h: Hit) => {
     setBusy(true); setMsg("");
-    const { data: vs } = await supabase.from("card_variants").select("id,finish,subtype,stamps,cardmarket_product_id,cm_version").eq("card_id", h.id);
+    const { data: vs } = await supabase.from("card_variants").select("id,finish,subtype,stamps,cardmarket_product_id,cm_version,version_name").eq("card_id", h.id);
     setPick({ hit: h, variants: (vs ?? []) as Variant[] });
     setBusy(false);
   };

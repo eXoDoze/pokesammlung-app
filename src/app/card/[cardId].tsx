@@ -3,7 +3,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, View } from "react-native";
 import { CardTags } from "../../components/CardTags";
-import { bildQuelle, CardImg, Btn, Chip, Panel, Pill, Row, Screen, Stat, Sub, Txt } from "../../components/ui";
+import { bildQuelle, CardImg, Btn, Chip, Field, Panel, Pill, Row, Screen, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, PriceRow, Variant, jaLinkProduct, latestCondPrices, latestPrices, ITEM_SELECT, Item, priceGuideFits, valuesForItems, Value } from "../../lib/data";
 import { CONDITIONS, FINISH_LABEL, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, ebaySoldUrl, eur, isFirstEd, isShadowless, variantBadge, variantLabel, variantLabels, setTitle, stampLabel } from "../../lib/labels";
 import { useApp } from "../../lib/session";
@@ -40,13 +40,15 @@ export default function CardScreen() {
   const [openPrices, setOpenPrices] = useState(false);
   const [openLinks, setOpenLinks] = useState(false);
   const [openMine, setOpenMine] = useState(false);
+  const [nameEdit, setNameEdit] = useState<string | null>(null); // Eingabe für den echten Versionsnamen (null = Eingabe zu)
+  const [nameBusy, setNameBusy] = useState(false);
   const t = useTheme();
   const [mine, setMine] = useState<{ item: Item; value: Value }[]>([]);
 
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from("cards")
-        .select("id,number,level,name_en,name_de,name_ja,name_ko,name_zh,rarity,image_url,set_id,cardmarket_url,sets(name_en,name_de,name_ja,name_ko,name_zh,region),card_variants(id,finish,subtype,stamps,cardmarket_product_id,cm_version,asia_product)")
+        .select("id,number,level,name_en,name_de,name_ja,name_ko,name_zh,rarity,image_url,set_id,cardmarket_url,sets(name_en,name_de,name_ja,name_ko,name_zh,region),card_variants(id,finish,subtype,stamps,cardmarket_product_id,cm_version,version_name,asia_product)")
         .eq("id", id).single();
       const c = data as any as Card | null;
       setCard(c);
@@ -178,6 +180,29 @@ export default function CardScreen() {
           <Panel style={{ marginTop: -6 }}>
             {card.card_variants.length > 1 && (
               <Row>{card.card_variants.map((v) => <Chip key={v.id} label={vLabels.get(v.id) ?? variantLabel(v)} on={hv?.id === v.id} onPress={() => setHeroVid(v.id)} />)}</Row>
+            )}
+            {card.card_variants.length > 1 && hv && (
+              nameEdit === null ? (
+                <Pressable onPress={() => setNameEdit(hv.version_name ?? "")} style={{ paddingVertical: 6 }}>
+                  <Sub>✎ Echten Versionsnamen eintragen (z. B. Prerelease, Staff, League)</Sub>
+                </Pressable>
+              ) : (
+                <View style={{ marginVertical: 8 }}>
+                  <Field label={`Name der ausgewählten Version (${vLabels.get(hv.id) ?? variantLabel(hv)})`} value={nameEdit} onChangeText={setNameEdit} placeholder="z. B. Prerelease" maxLength={60} autoCapitalize="sentences" />
+                  <Row>
+                    <View style={{ flex: 1, marginRight: 6 }}><Btn title={nameBusy ? "Speichere …" : "Speichern"} busy={nameBusy} onPress={async () => {
+                      setNameBusy(true);
+                      const { error } = await supabase.rpc("set_variant_version_name", { p_variant_id: hv.id, p_name: nameEdit });
+                      setNameBusy(false);
+                      if (error) { Alert.alert("Speichern fehlgeschlagen", error.message); return; }
+                      const nm = nameEdit.trim() || null;
+                      setCard({ ...card, card_variants: card.card_variants.map((x) => (x.id === hv.id ? { ...x, version_name: nm } : x)) });
+                      setNameEdit(null);
+                    }} /></View>
+                    <View style={{ flex: 1 }}><Btn kind="ghost" title="Abbrechen" onPress={() => setNameEdit(null)} /></View>
+                  </Row>
+                </View>
+              )
             )}
             {hc && hc.value != null ? (
               <>

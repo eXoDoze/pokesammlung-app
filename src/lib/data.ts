@@ -5,6 +5,7 @@ export type Variant = {
   id: string; finish: string; subtype: string | null; stamps: string[] | null;
   cardmarket_product_id: number | null;
   cm_version?: number | null; // Versionsnummer des Cardmarket-Produkts (V.1, V.2 …)
+  version_name?: string | null; // von Hand eingetragener echter Versionsname (z. B. "Prerelease"); ersetzt "Version n"
   asia_product?: boolean | null; // true = Cardmarket-Produkt gehört zu einer asiatischen Erweiterung (nur diese Sprache)
 };
 export type Item = {
@@ -37,7 +38,7 @@ export type CondPrice = {
 export type TcgPrice = { card_id: string; snapshot_date: string; market_eur: number | null; low_eur: number | null };
 
 export const ITEM_SELECT =
-  "*, cards(id,name_en,name_de,name_ja,name_ko,name_zh,number,image_url,set_id,cardmarket_url, sets(name_en,name_de,name_ja,name_ko,name_zh,region), card_variants(id,finish,subtype,stamps,cardmarket_product_id,cm_version,asia_product))";
+  "*, cards(id,name_en,name_de,name_ja,name_ko,name_zh,number,image_url,set_id,cardmarket_url, sets(name_en,name_de,name_ja,name_ko,name_zh,region), card_variants(id,finish,subtype,stamps,cardmarket_product_id,cm_version,version_name,asia_product))";
 
 export async function fetchItems(collectionId: string, statuses: string[] = ["owned"]): Promise<Item[]> {
   const out: Item[] = [];
