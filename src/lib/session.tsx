@@ -26,7 +26,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const reloadCollections = useCallback(async () => {
     if (!session) { setCollections([]); return; }
-    const { data } = await supabase.from("collections").select("id,name").order("created_at");
+    const { data, error } = await supabase.from("collections").select("id,name").order("created_at");
+    // Ohne Netz oder bei einem Serverfehler die bisherige Auswahl behalten, statt "keine Sammlung" anzuzeigen
+    if (error || !data) return;
     const list = (data ?? []) as Collection[];
     setCollections(list);
     const saved = await AsyncStorage.getItem(`active:${session.user.id}`);

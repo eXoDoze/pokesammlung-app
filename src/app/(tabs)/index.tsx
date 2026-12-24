@@ -73,6 +73,8 @@ export default function Start() {
       }
       const m = await supabase.rpc("market_movers", { p_days: days, p_limit: 5, p_min_price: 5 });
       setMarket((m.data ?? []) as Mover[]);
+    } catch {
+      // Offline oder Serverfehler: die zuletzt angezeigten Werte bleiben stehen (nach unten ziehen lädt neu)
     } finally { setBusy(false); }
   }, [active, days]);
 
