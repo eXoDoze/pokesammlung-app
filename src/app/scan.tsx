@@ -118,7 +118,7 @@ async function findCandidates(p: Parsed): Promise<Cand[] & { confident?: boolean
   if (codeHit.length > 0) list = list.filter(({ hit }) => !numIds.has(hit.id) || p.codes.includes(codeSet(hit)));
   return list.map(({ hit, n }) => {
     const dexAndName = dexIds.has(hit.id) && p.tokens.slice(0, 4).some((tk) => nameIn(hit, tk));
-    return { hit, score: scoreHit(hit, p, n) + (numIds.has(hit.id) ? 12 : 0) + (dexIds.has(hit.id) ? 6 : 0) + (dexAndName ? 40 : 0) + (dexAndName && !hit.number ? 8 : 0) };
+    return { hit, score: scoreHit(hit, p, n) + nameMatchScore(hit, p.lines) + (numIds.has(hit.id) ? 12 : 0) + (dexIds.has(hit.id) ? 6 : 0) + (dexAndName ? 40 : 0) + (dexAndName && !hit.number ? 8 : 0) };
   }).sort((a, b) => b.score - a.score).slice(0, 30);
 }
 

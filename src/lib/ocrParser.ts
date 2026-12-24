@@ -11,6 +11,7 @@ export type Parsed = {
   dex?: number;                                 // Pokédex-Nummer, auf alten japanischen Karten unten rechts als "No. 049"
   japanese?: boolean;                           // Text enthält Kana (japanische Karte)
   korean?: boolean;                             // Text enthält Hangul (koreanische Karte)
+  westernDex?: boolean;                         // "NO. 075 Rock Pokémon HT: 3'03\" WT: 231.5 lbs": Pokédex-Zeile moderner westlicher Karten (kein Hinweis auf alte japanische Karte)
   lines: string[];                              // alle gelesenen Zeilen (für den unscharfen Namensabgleich)
   han?: boolean;                                // Text enthält chinesische Schriftzeichen ohne Kana/Hangul (chinesisch, taiwanesisch, ggf. japanisch)
 };
@@ -103,7 +104,8 @@ export function parseOcr(input: (string | OcrLine)[]): Parsed {
   // Der Name steht immer oben auf der Karte: nur die obersten Zeilen kommen in Frage (Attackennamen wie "Mudslide" stehen weiter unten und sind oft größer gedruckt);
   // unter diesen obersten Zeilen zählt dann die Schriftgröße
   const hasTop = ocr.some((o) => o.top != null);
-  const upper = hasTop ? [...cand].sort((a, b) => a.top - b.top || a.i - b.i).slice(0, 5) : cand;
+  // Ohne Positionsangaben gilt die Lesereihenfolge der Texterkennung (von oben nach unten)
+  const upper = [...cand].sort((a, b) => (hasTop ? a.top - b.top : 0) || a.i - b.i).slice(0, 5);
   const nameLines = (hasH ? [...upper].sort((a, b) => b.h - a.h || a.i - b.i).slice(0, 4) : upper.slice(0, 8)).map((o) => o.text);
   const tokens: string[] = [];
   for (const line of nameLines) {
@@ -124,7 +126,8 @@ export function parseOcr(input: (string | OcrLine)[]): Parsed {
   }
   // "梦幻ex" / "ミュウex": zusätzlich ohne Zusatz suchen
   for (const tk of [...tokens]) { const m = tk.match(/^([㐀-鿿぀-ヿ]{2,}?)(?:ex|EX|GX|VMAX|VSTAR|V)$/); if (m && !tokens.includes(m[1])) tokens.push(m[1]); }
-  return { numbers, codes, lines, tokens: tokens.slice(0, 6), hp, year, suffix, artist, dex, japanese, korean, han };
+  const westernDex = /\bHT\b[^\n]{0,12}\bWT\b|\blbs\b|\bkg\b/i.test(text);
+  return { numbers, codes, lines, westernDex, tokens: tokens.slice(0, 6), hp, year, suffix, artist, dex, japanese, korean, han };
 }
 
 export type Hit = {
@@ -158,7 +161,7 @@ export function scoreHit(h: Hit, p: Parsed, matchedTokens: number): number {
     if (c === setCode) s += 12;                   // Set-Kürzel auf der Karte (z. B. 151C): sehr starkes Zeichen
   }
   // "No. 049" (Pokédex-Nummer unten rechts) gibt es nur auf alten Karten: moderne Karten (ab 2012, z. B. Full Art / Rainbow) stark abwerten
-  if (p.dex && h.release_date && Number(String(h.release_date).slice(0, 4)) >= 2012) s -= 12;
+  if (p.dex && !p.westernDex && h.release_date && Number(String(h.release_date).slice(0, 4)) >= 2012) s -= 12;
   if (p.year && h.release_date) { const d = Number(String(h.release_date).slice(0, 4)) - p.year; if (d >= 0 && d <= 1) s += 8; else if (d < -1 || d > 2) s -= 4; }   // Copyright-Jahr passt zum Set
   if (p.japanese && h.region === "japan") s += 4;
   if (p.han && h.region === "china") s += 4;
