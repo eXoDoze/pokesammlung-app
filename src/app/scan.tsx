@@ -78,7 +78,8 @@ async function findCandidates(p: Parsed): Promise<Cand[] & { confident?: boolean
     const numHits = numLists.flat().filter((h) => (seenN.has(h.id) ? false : (seenN.add(h.id), true)));
     const withName = numHits.map((hit) => ({ hit, fz: nameMatchScore(hit, p.lines) }));
     if (withName.some((x) => x.fz >= 22)) {
-      const out: Cand[] = withName.map(({ hit, fz }) => ({ hit, score: fz * 3 + scoreHit(hit, p, 1) + 12 })).sort((a, b) => b.score - a.score);
+      // nur Karten, deren Name im Text steht: andere Karten mit gleicher Nummer (z. B. Kukmarda #073) sind hier nur Beifang
+      const out: Cand[] = withName.filter((x) => x.fz >= 22).map(({ hit, fz }) => ({ hit, score: fz * 3 + scoreHit(hit, p, 1) + 12 })).sort((a, b) => b.score - a.score);
       return Object.assign(out.slice(0, 30), { confident: true });
     }
   }
