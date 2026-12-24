@@ -5,7 +5,8 @@ import type { Hit } from "./ocrParser";
 import { supabase } from "./supabase";
 
 export const SCAN_SERVER_URL = "https://pokekartendex-scanner-634153384015.europe-west1.run.app";
-export const SCAN_SERVER_TOKEN = "CWgh4ImVTBYLqY536_8oRrX2X5HE4RX7";
+// Das Passwort steht nicht im Quelltext: es wird beim Veröffentlichen eines Updates aus dem GitHub-Secret SCAN_SERVER_TOKEN eingesetzt
+export const SCAN_SERVER_TOKEN = process.env.EXPO_PUBLIC_SCAN_TOKEN ?? "";
 
 /** Weckt den Bildserver auf (er schlaeft bei Nichtbenutzung), damit der erste Scan nicht lange wartet. */
 export async function warmUpScanServer(): Promise<string> {
@@ -26,6 +27,7 @@ export type ImageHit = { hit: Hit; similarity: number; sift: number };
 export async function identifyByImage(uri: string): Promise<ImageHit[]> {
   lastScanError = "";
   if (!SCAN_SERVER_URL) { lastScanError = "keine Adresse eingetragen"; return []; }
+  if (!SCAN_SERVER_TOKEN) { lastScanError = "Bildserver-Passwort fehlt in dieser App-Version"; return []; }
   try {
     const form = new FormData();
     form.append("image", { uri, name: "scan.jpg", type: "image/jpeg" } as any);

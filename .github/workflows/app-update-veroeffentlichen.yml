@@ -3,7 +3,7 @@ name: App-Update veröffentlichen (preview)
 # Veröffentlicht den aktuellen Stand von main als Over-the-Air-Update auf dem EAS-Branch "preview"
 # (erreicht beide Handys). Läuft NUR per Knopfdruck: Actions -> diesen Workflow -> Run workflow.
 # Vorher läuft die TypeScript-Prüfung; bei einem Fehler wird nichts veröffentlicht.
-# Benötigt das Repository-Secret EXPO_TOKEN.
+# Benötigt die Repository-Secrets EXPO_TOKEN und SCAN_SERVER_TOKEN (Passwort des Bildservers).
 on:
   workflow_dispatch:
     inputs:
@@ -34,4 +34,5 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           NACHRICHT: ${{ inputs.nachricht }}
+          EXPO_PUBLIC_SCAN_TOKEN: ${{ secrets.SCAN_SERVER_TOKEN }}
         run: npx eas-cli@latest update --branch preview --environment preview --message "$NACHRICHT" --non-interactive
