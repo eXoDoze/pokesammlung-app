@@ -148,7 +148,7 @@ export default function Bestand() {
         ListEmptyComponent={<Empty text={view === "closed" ? "Noch nichts verkauft oder getauscht." : "Noch nichts in der Sammlung. Suche ein Pokémon oder öffne ein Set."} />}
         renderItem={({ item: i }) => {
           const v = vals.get(i.id);
-          const profit = v && i.purchase_price != null ? (v.price - i.purchase_price) * i.quantity : null;
+          const profit = v && i.self_pulled ? v.price * i.quantity : v && i.purchase_price != null ? (v.price - i.purchase_price) * i.quantity : null;
           const setName = setTitle(i.cards.sets as any);
           if (layout === "raster") {
             return (
@@ -181,7 +181,7 @@ export default function Bestand() {
                     <Pill label={i.is_graded ? `${i.grading_company} ${i.grade}` : conditionLabel(i.condition)} tone="accent" />
                     <Pill label={i.language.toUpperCase()} />
                     {levels[i.card_id] ? <Pill label={`Lv.${levels[i.card_id]}`} /> : null}
-                    {i.self_pulled ? <Pill label="🎁 selbst gezogen" tone="good" /> : null}
+                    {i.self_pulled ? <Pill label="📦 selbst gezogen" tone="good" /> : null}
                     {i.is_first_edition ? <Pill label="1st Edition" tone="accent" /> : null}
                     {i.is_shadowless ? <Pill label="Shadowless" /> : null}
                     {view === "owned" && binders.length > 0 && !inBinders.get(i.id)?.size ? <Pill label="in keinem Binder" /> : null}

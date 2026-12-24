@@ -122,7 +122,7 @@ export function ItemForm({ variants, initial, onSave, saveLabel, lockVariant, de
       <Sub>Herkunft</Sub>
       <Row>
         <Chip label="Gekauft / getauscht" on={!pulled} onPress={() => setPulled(false)} />
-        <Chip label="🎁 Selbst gezogen" on={pulled} onPress={() => setPulled(true)} />
+        <Chip label="📦 Selbst gezogen" on={pulled} onPress={() => setPulled(true)} />
       </Row>
       {!pulled && <Field label="Kaufpreis pro Stück (€)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="optional" />}
       <Field label="Eigener Wert pro Stück (€)" value={manual} onChangeText={setManual} keyboardType="decimal-pad" placeholder="optional – hat immer Vorrang vor Cardmarket" />
