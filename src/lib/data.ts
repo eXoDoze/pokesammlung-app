@@ -28,7 +28,7 @@ export type PriceRow = {
   trend_foil: number | null; avg_foil: number | null; low_foil: number | null;
 };
 export type CondPrice = {
-  card_id: string; language: string; finish: string; is_first_edition: boolean; stamp: string | null;
+  card_id: string; product_id?: number | null; language: string; finish: string; is_first_edition: boolean; stamp: string | null;
   condition: string; is_graded: boolean; grading_company: string | null; grade: number | null;
   price: number; seller_scope: string; fetched_at: string;
   price_condition?: string | null; // Zustand, für den der Preis wirklich gilt (weicht ab, wenn der gewählte Zustand nicht angeboten wird)
@@ -113,7 +113,10 @@ export type Value = { price: number; kind: "zustand" | "ab" | "markt" | "eigen";
 //   "alle" = günstigstes Angebot aller Verkäufer (Herkunftsländer gemischt)
 //   "DE"   = günstigstes Angebot nur von Verkäufern aus Deutschland
 export function findCond(item: Item, cond: CondPrice[], scope: "alle" | "DE"): CondPrice | undefined {
+  // Zustandspreise gelten je Cardmarket-Produkt (Version); Preise ohne Produktangabe sind nicht eindeutig zuzuordnen und zählen nicht
+  const pid = pickVariant(item, item.cards?.card_variants ?? [])?.cardmarket_product_id;
   return cond.find((p) =>
+    (!pid || (p.product_id != null && Number(p.product_id) === Number(pid))) &&
     (scope === "DE" ? p.seller_scope === "DE" : p.seller_scope !== "DE") &&
     p.card_id === item.card_id && p.condition === (item.is_graded ? "MT" : item.condition) &&
     p.finish === item.finish && p.is_first_edition === item.is_first_edition &&

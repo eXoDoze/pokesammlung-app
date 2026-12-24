@@ -126,7 +126,7 @@ export default function CardScreen() {
     const fits = priceGuideFits(card.sets?.region && card.sets.region !== "international" ? "ja" : "de", v);
     const trend = row && fits ? (rev ? row.trend_foil : row.trend) : null;
     const low = row && fits ? (rev ? row.low_foil : row.low) : null;
-    const mineV = cond.filter((p) => p.finish === v.finish && !p.is_graded);
+    const mineV = cond.filter((p) => p.finish === v.finish && !p.is_graded && (!v.cardmarket_product_id || (p.product_id != null && Number(p.product_id) === Number(v.cardmarket_product_id))));
     const condAll = mineV.filter((p) => p.seller_scope !== "DE").map((p) => Number(p.price)).filter(Number.isFinite);
     const minCond = condAll.length ? Math.min(...condAll) : null;
     const liveAll = mineV.find((p) => p.condition === liveCond && p.seller_scope !== "DE");
