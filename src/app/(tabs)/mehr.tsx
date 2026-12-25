@@ -49,6 +49,27 @@ export default function Mehr() {
     setNewName(""); await reloadCollections();
   };
 
+  const removeCollection = async () => {
+    if (!active) return;
+    if (collections.length < 2) return Alert.alert("Nicht möglich", "Die letzte Sammlung kann nicht gelöscht werden.");
+    const [it, bi] = await Promise.all([
+      supabase.from("collection_items").select("id", { count: "exact", head: true }).eq("collection_id", active.id),
+      supabase.from("binders").select("id", { count: "exact", head: true }).eq("collection_id", active.id),
+    ]);
+    if ((it.count ?? 0) > 0 || (bi.count ?? 0) > 0)
+      return Alert.alert("Sammlung nicht leer", `„${active.name}“ enthält noch ${it.count ?? 0} Einträge und ${bi.count ?? 0} Binder. Verschiebe sie zuerst in eine andere Sammlung oder lösche sie, dann kannst du die Sammlung löschen.`);
+    const rest = collections.find((c) => c.id !== active.id);
+    Alert.alert("Sammlung löschen?", `Die leere Sammlung „${active.name}“ wird gelöscht. Das kann nicht rückgängig gemacht werden.`, [
+      { text: "Abbrechen", style: "cancel" },
+      { text: "Löschen", style: "destructive", onPress: async () => {
+        const { error } = await supabase.from("collections").delete().eq("id", active.id);
+        if (error) return Alert.alert("Fehler", error.message);
+        if (rest) setActive(rest.id);
+        await reloadCollections();
+      } },
+    ]);
+  };
+
   const create = async () => {
     if (!session || !name.trim()) return;
     const { data, error } = await supabase.from("collections").insert({ owner_id: session.user.id, name: name.trim() }).select("id").single();
@@ -67,6 +88,7 @@ export default function Mehr() {
           <>
             <Field label={`„${active.name}“ umbenennen`} value={newName} onChangeText={setNewName} placeholder="Neuer Name" />
             <Btn title="Umbenennen" kind="ghost" onPress={rename} disabled={!newName.trim()} />
+            <Btn title={`„${active.name}“ löschen (nur wenn leer)`} kind="danger" onPress={removeCollection} />
           </>
         )}
         <Field label="Neue Sammlung" value={name} onChangeText={setName} placeholder="z. B. Vintage, Japanisch, Duplikate" />
