@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { Btn, CardImg, Field, H, Screen, Sub } from "../components/ui";
 import { FormValues, ItemForm } from "../components/ItemForm";
+import { MesseCheck } from "../components/MesseCheck";
 import type { Variant } from "../lib/data";
 import { Hit, OcrLine, Parsed, allowedRegions, exactName, nameMatchScore, parseOcr, scoreHit } from "../lib/ocrParser";
 import { cardName } from "../lib/labels";
@@ -147,6 +148,28 @@ export default function Scan() {
   const [serverMsg, setServerMsg] = useState("wird geweckt …");
   const [imgBusy, setImgBusy] = useState(false); // Bildabgleich läuft noch: Reihenfolge der Liste kann sich gleich ändern
   useEffect(() => { warmUpScanServer().then(setServerMsg); }, []);
+
+  // Wunschliste der aktiven Sammlung: direkte Treffer + verknüpfte Versionen (z. B. europäischer Nachdruck einer japanischen Karte)
+  type Wish = { cardId: string; name: string; variantId: string | null; condition: string | null; direct: boolean };
+  const [wish, setWish] = useState<Map<string, Wish>>(new Map());
+  const [checkOpen, setCheckOpen] = useState<string | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    (async () => {
+      const { data } = await supabase.from("collection_items").select("card_id,variant_id,condition,cards(name_en,name_de,name_ja)").eq("collection_id", active.id).eq("status", "wishlist").limit(300);
+      const rows = (data ?? []) as any[];
+      const m = new Map<string, Wish>();
+      for (const r of rows) m.set(r.card_id, { cardId: r.card_id, name: cardName(r.cards ?? {}), variantId: r.variant_id, condition: r.condition, direct: true });
+      setWish(new Map(m));
+      for (let i = 0; i < rows.length; i += 10) {
+        await Promise.all(rows.slice(i, i + 10).map(async (r) => {
+          const { data: vs } = await supabase.rpc("card_versions", { p_card_id: r.card_id });
+          for (const v of (vs ?? []) as any[]) if (!m.has(v.id)) m.set(v.id, { cardId: r.card_id, name: cardName(r.cards ?? {}), variantId: null, condition: r.condition, direct: false });
+        }));
+      }
+      setWish(new Map(m));
+    })();
+  }, [active?.id]);
 
   const evaluate = async (ol: OcrLine[], imgs: ImageHit[] = []) => {
     const p = parseOcr(ol);
@@ -324,7 +347,8 @@ export default function Scan() {
           {imgBusy && !busy && <Sub style={{ marginVertical: 8 }}>⏳ Bildabgleich läuft noch – die Reihenfolge kann sich gleich ändern.</Sub>}
           {!busy && cands.length === 0 && <Sub style={{ marginVertical: 12 }}>Keine passende Karte gefunden. Passe den Suchbegriff an oder fotografiere noch einmal.</Sub>}
           {cands.map(({ hit: h }) => (
-            <View key={h.id} style={{ flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: t.card, borderColor: t.line, borderWidth: 1, borderRadius: 14, padding: 10, marginBottom: 10 }}>
+            <View key={h.id}>
+            <View style={{ flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: t.card, borderColor: t.line, borderWidth: 1, borderRadius: 14, padding: 10, marginBottom: 10 }}>
               <Pressable onPress={() => router.push(`/card/${encodeURIComponent(h.id)}`)}>
                 <CardImg uri={h.image_url} width={56} height={78} label={cardName(h)} radius={4} />
               </Pressable>
@@ -334,6 +358,11 @@ export default function Scan() {
                 <Text numberOfLines={1} style={{ color: t.sub, fontSize: 12 }}>{[h.number ? `#${h.number}` : null, h.rarity].filter(Boolean).join(" · ")}</Text>
               </View>
               <View style={{ gap: 6 }}>
+                {wish.has(h.id) && (
+                  <Pressable onPress={() => setCheckOpen(checkOpen === h.id ? null : h.id)} style={{ backgroundColor: t.good, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}>
+                    <Text style={{ color: "#000", fontWeight: "800", textAlign: "center" }}>⭐ Wunschliste</Text>
+                  </Pressable>
+                )}
                 <Pressable onPress={() => choose(h)} style={{ backgroundColor: t.accent, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 }}>
                   <Text style={{ color: t.accentText, fontWeight: "700", textAlign: "center" }}>+ Hinzufügen</Text>
                 </Pressable>
@@ -341,6 +370,15 @@ export default function Scan() {
                   <Text style={{ color: t.text, fontWeight: "700", textAlign: "center" }}>Karte & Preis</Text>
                 </Pressable>
               </View>
+            </View>
+            {wish.has(h.id) && (
+              <View style={{ backgroundColor: t.card, borderColor: t.good, borderWidth: 1, borderRadius: 14, padding: 10, marginTop: -4, marginBottom: 10 }}>
+                <Text style={{ color: t.good, fontWeight: "800" }}>⭐ {wish.get(h.id)!.direct ? "Diese Karte steht auf deiner Wunschliste" : `Andere Version von „${wish.get(h.id)!.name}“ auf deiner Wunschliste`}</Text>
+                {checkOpen === h.id
+                  ? <MesseCheck cardId={h.id} setId={h.set_id} region={h.region} wishVariantId={wish.get(h.id)!.direct ? wish.get(h.id)!.variantId : null} wishCondition={wish.get(h.id)!.condition} />
+                  : <Sub>Tippe auf „⭐ Wunschliste“, um den Messepreis live zu prüfen.</Sub>}
+              </View>
+            )}
             </View>
           ))}
           <Btn kind="ghost" title="Zurück zur Kamera" onPress={() => { setLines(null); setCands([]); setMsg(""); }} />
