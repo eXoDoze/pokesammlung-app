@@ -126,6 +126,7 @@ export default function ItemScreen() {
           {item.cards.image_url
             ? <View style={{ width: 240, height: 336 }}>
                 <Image source={bildQuelle(item.cards.image_url)} style={{ width: 240, height: 336 }} contentFit="contain" />
+                {(item.cards as any).bild_ersatz ? <View style={{ position: "absolute", left: 14, right: 14, bottom: 22, backgroundColor: "#d62b2b", borderRadius: 14, paddingVertical: 3, paddingHorizontal: 8, alignItems: "center" }}><Txt bold style={{ color: "#fff", fontSize: 11 }}>{(item.cards as any).bild_ersatz}</Txt></View> : null}
                 {zeigtHoloGlanz(item.finish, rarity) ? <HoloFoil width={240} height={336} /> : null}
               </View>
             : <CardImg uri={null} width={240} height={336} radius={12} label={cardName(item.cards)} />}

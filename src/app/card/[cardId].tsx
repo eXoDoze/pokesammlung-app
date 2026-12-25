@@ -16,7 +16,7 @@ const datum = (s?: string | null) => (s ? new Date(s).toLocaleString("de-DE", { 
 
 type Card = {
   id: string; number: string; name_en: string | null; name_de: string | null; name_ja: string | null; name_ko?: string | null; name_zh?: string | null;
-  level?: string | null; rarity: string | null; image_url: string | null; set_id: string; cardmarket_url?: string | null;
+  bild_ersatz?: string | null; level?: string | null; rarity: string | null; image_url: string | null; set_id: string; cardmarket_url?: string | null;
   sets: { name_en: string | null; name_de: string | null; name_ja: string | null; region: string } | null;
   card_variants: Variant[];
 };
@@ -49,7 +49,7 @@ export default function CardScreen() {
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from("cards")
-        .select("id,number,level,name_en,name_de,name_ja,name_ko,name_zh,rarity,image_url,set_id,cardmarket_url,sets(name_en,name_de,name_ja,name_ko,name_zh,region),card_variants(id,finish,subtype,stamps,cardmarket_product_id,cm_version,version_name,asia_product)")
+        .select("id,number,level,name_en,name_de,name_ja,name_ko,name_zh,rarity,image_url,bild_ersatz,set_id,cardmarket_url,sets(name_en,name_de,name_ja,name_ko,name_zh,region),card_variants(id,finish,subtype,stamps,cardmarket_product_id,cm_version,version_name,asia_product)")
         .eq("id", id).single();
       const c = data as any as Card | null;
       setCard(c);
@@ -163,6 +163,7 @@ export default function CardScreen() {
             ? <View style={{ width: 250, height: 350 }}>
                 <Image key={prodBild ?? card.image_url} source={bildQuelle(prodBild ?? card.image_url)} onError={prodBild ? () => setBildFehler((f) => [...f, pid!]) : undefined} style={{ width: 250, height: 350, shadowColor: "#000", shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 14 } }} contentFit="contain" />
                 {hv && zeigtHoloGlanz(hv.finish, card.rarity) ? <HoloFoil /> : null}
+                {card.bild_ersatz ? <View style={{ position: "absolute", left: 14, right: 14, bottom: badge ? 52 : 22, backgroundColor: "#d62b2b", borderRadius: 14, paddingVertical: 3, paddingHorizontal: 8, alignItems: "center" }}><Txt bold style={{ color: "#fff", fontSize: 11 }}>{card.bild_ersatz}</Txt></View> : null}
                 {badge ? <View style={{ position: "absolute", left: 14, right: 14, bottom: 22, backgroundColor: "#d62b2b", borderRadius: 14, paddingVertical: 3, paddingHorizontal: 8, alignItems: "center" }}><Txt bold style={{ color: "#fff", fontSize: 11 }}>{badge}</Txt></View> : null}
               </View>
             : <CardImg uri={null} width={250} height={350} radius={12} />}
