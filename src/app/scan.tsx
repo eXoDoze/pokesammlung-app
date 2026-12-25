@@ -10,6 +10,7 @@ import type { Variant } from "../lib/data";
 import { Hit, OcrLine, Parsed, allowedRegions, exactName, nameMatchScore, parseOcr, scoreHit } from "../lib/ocrParser";
 import { cardName, isFirstEd, isShadowless } from "../lib/labels";
 import { ImageHit, identifyByImage, lastScanError, mergeImageHits, warmUpScanServer } from "../lib/imageScan";
+import { ZielSammlung } from "../components/ZielSammlung";
 import { useApp } from "../lib/session";
 import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
@@ -132,7 +133,9 @@ async function findCandidates(p: Parsed): Promise<Cand[] & { confident?: boolean
 export default function Scan() {
   const t = useTheme();
   const router = useRouter();
-  const { active } = useApp();
+  const { active, collections } = useApp();
+  const [ziel, setZiel] = useState<string | null>(null);
+  const target = collections.find((c) => c.id === (ziel ?? active?.id)) ?? active;
   const [perm, askPerm] = useCameraPermissions();
   const cam = useRef<any>(null);
   const mode: Mode = "auto";
@@ -285,8 +288,8 @@ export default function Scan() {
     setBusy(false);
   };
   const savePick = async (v: FormValues) => {
-    if (!active || !pick) throw new Error("Keine Sammlung aktiv");
-    const { error } = await supabase.from("collection_items").insert({ ...v, collection_id: active.id, card_id: pick.hit.id });
+    if (!target || !pick) throw new Error("Keine Sammlung aktiv");
+    const { error } = await supabase.from("collection_items").insert({ ...v, collection_id: target.id, card_id: pick.hit.id });
     if (error) throw new Error(error.message);
     setAdded((a) => [...a, cardName(pick.hit)]);
     setMsg(`✓ ${cardName(pick.hit)} hinzugefügt – nächste Karte`);
@@ -363,7 +366,8 @@ export default function Scan() {
               <Text numberOfLines={2} style={{ color: t.sub, fontSize: 12 }}>{pick.hit.set_name}{pick.hit.number ? ` · #${pick.hit.number}` : ""}</Text>
             </View>
           </View>
-          <H>Zur Sammlung „{active?.name ?? "–"}“ hinzufügen</H>
+          <H>Zur Sammlung „{target?.name ?? "–"}“ hinzufügen</H>
+          <ZielSammlung value={ziel} onChange={setZiel} />
           <ItemForm variants={pick.variants} onSave={savePick} saveLabel="Hinzufügen" defaultLanguage={REGION_LANG[pick.hit.region] ?? "de"} region={pick.hit.region} />
           <Btn kind="ghost" title="Abbrechen" onPress={() => setPick(null)} />
         </ScrollView>
