@@ -2,10 +2,11 @@ import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { AufklappBox, AufklappZeile } from "../../components/Aufklapp";
 import { CardTags } from "../../components/CardTags";
 import { Empty, H, Panel, Pill, Screen, Segmented, Stat, Sub, Thumb, Txt } from "../../components/ui";
 import { fetchItems, valueHistory, valuesForItems } from "../../lib/data";
-import { bereinigeName, cardTags, eur, pct } from "../../lib/labels";
+import { bereinigeName, cardName, cardTags, eur, pct } from "../../lib/labels";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
 import { useTheme } from "../../lib/theme";
@@ -51,6 +52,28 @@ function MoverList({ rows, own, collectionId, tage = 7 }: { rows: Mover[]; own?:
   );
 }
 
+type GV = { id: string; name: string; image_url: string | null; paid: number; now: number; diff: number };
+function GewinnListe({ rows }: { rows: GV[] }) {
+  const t = useTheme();
+  const router = useRouter();
+  if (!rows.length) return <Sub style={{ padding: 16 }}>Noch keine Karten mit Kaufpreis und aktuellem Preis.</Sub>;
+  return (
+    <View style={{ paddingHorizontal: 10, paddingBottom: 6 }}>
+      {rows.map((r, i) => (
+        <Pressable key={r.id} onPress={() => router.push(`/item/${r.id}` as any)}
+          style={{ flexDirection: "row", alignItems: "center", padding: 8, gap: 12, borderTopWidth: i ? 1 : 0, borderTopColor: t.line }}>
+          <Thumb uri={r.image_url} w={40} />
+          <View style={{ flex: 1 }}>
+            <Txt bold numberOfLines={1}>{r.name}</Txt>
+            <Sub>Gekauft {eur(r.paid)} → jetzt {eur(r.now)}</Sub>
+          </View>
+          <Pill label={`${r.diff >= 0 ? "+" : ""}${eur(r.diff)}`} tone={r.diff >= 0 ? "good" : "bad"} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export default function Start() {
   const { active } = useApp();
   const [days, setDays] = useState(7);
@@ -58,6 +81,8 @@ export default function Start() {
   const [market, setMarket] = useState<Mover[]>([]);
   const [own, setOwn] = useState<Mover[]>([]);
   const [busy, setBusy] = useState(false);
+  const [gv, setGv] = useState<GV[]>([]);
+  const [offen, setOffen] = useState<"mover" | "gewinn" | "verlust" | null>("mover");
   const [hist, setHist] = useState<{ date: string; value: number }[]>([]);
 
   const load = useCallback(async () => {
@@ -74,6 +99,10 @@ export default function Start() {
           if (v && (i.purchase_price != null || i.self_pulled || i.gifted)) pricedValue += v.price * i.quantity;
           if (v) { value += v.price * i.quantity; if (v.kind === "zustand") ownPrice += 1; if (v.kind === "eigen") manual += 1; } else missing += 1;
         }
+        setGv(items.filter((i) => i.purchase_price != null && vals.get(i.id)).map((i) => {
+          const paid = Number(i.purchase_price) * i.quantity, now = vals.get(i.id)!.price * i.quantity;
+          return { id: i.id, name: `${i.quantity > 1 ? `${i.quantity}× ` : ""}${cardName(i.cards)}`, image_url: i.cards.image_url, paid, now, diff: now - paid };
+        }));
         setSum({ count, invested, pricedValue, value, missing, own: ownPrice, manual });
         setHist(await valueHistory(items, 30));
         const o = await supabase.rpc("collection_movers", { p_collection: active.id, p_days: days, p_limit: 5 });
@@ -148,11 +177,22 @@ export default function Start() {
         <View style={{ marginTop: 18 }}>
           <Segmented value={String(days)} onChange={(v) => setDays(Number(v))} options={[{ value: "7", label: "7 Tage" }, { value: "30", label: "30 Tage" }]} />
         </View>
-        <H>Top-Mover: meine Sammlung</H>
-        <MoverList rows={own} own collectionId={active?.id} />
-        <H>Top-Mover: Gesamtmarkt</H>
-        <Sub style={{ marginBottom: 8 }}>Veränderung des Cardmarket-Durchschnittspreises (Ø 7 bzw. 30 Tage, wie auf der Kartenseite), alle Zustände gemischt, Karten ab 5 €.</Sub>
-        <MoverList rows={market} tage={days} />
+        <AufklappBox>
+          <AufklappZeile title="Top-Mover" sub={`Preisänderung der letzten ${days} Tage`} open={offen === "mover"} onPress={() => setOffen(offen === "mover" ? null : "mover")} />
+          {offen === "mover" && (
+            <View style={{ padding: 10 }}>
+              <H>Meine Sammlung</H>
+              <MoverList rows={own} own collectionId={active?.id} />
+              <H>Gesamtmarkt</H>
+              <Sub style={{ marginBottom: 8 }}>Veränderung des Cardmarket-Durchschnittspreises (Ø 7 bzw. 30 Tage, wie auf der Kartenseite), alle Zustände gemischt, Karten ab 5 €.</Sub>
+              <MoverList rows={market} tage={days} />
+            </View>
+          )}
+          <AufklappZeile title="Größter Gewinn zum Einkaufspreis" sub="Aktueller Wert minus Kaufpreis" open={offen === "gewinn"} onPress={() => setOffen(offen === "gewinn" ? null : "gewinn")} />
+          {offen === "gewinn" && <GewinnListe rows={[...gv].sort((a, b) => b.diff - a.diff).slice(0, 10)} />}
+          <AufklappZeile title="Größter Verlust zum Einkaufspreis" sub="Aktueller Wert minus Kaufpreis" open={offen === "verlust"} onPress={() => setOffen(offen === "verlust" ? null : "verlust")} last />
+          {offen === "verlust" && <GewinnListe rows={[...gv].sort((a, b) => a.diff - b.diff).slice(0, 10)} />}
+        </AufklappBox>
       </ScrollView>
     </Screen>
   );
