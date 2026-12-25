@@ -77,23 +77,23 @@ export default function Sets() {
   }, [active]));
 
   const byRegion = useMemo(() => sets.filter((x) => x.region !== "taiwan" && (region === "all" || x.region === region)), [sets, region]);
-  const seriesOptions = useMemo(() => {
-    const c = new Map<string, number>();
-    for (const x of byRegion) { const k = x.series ?? "Sonstige"; c.set(k, (c.get(k) ?? 0) + 1); }
-    return [{ value: "all", label: "Alle Serien", sub: String(byRegion.length) },
-      ...[...c].map(([k, n]) => ({ value: k, label: k, sub: String(n) }))];
-  }, [byRegion]);
-  useEffect(() => { if (series !== "all" && !seriesOptions.some((o) => o.value === series)) setSeries("all"); }, [seriesOptions, series]);
-
-  const list = useMemo(() => {
+  // Sets, die laut Sprache, "leere Sets ausblenden" und Suche überhaupt angezeigt würden (ohne Serienfilter)
+  const visibleBase = useMemo(() => {
     const s = q.trim().toLowerCase();
-    // Beim Suchen und solange noch nichts in der Sammlung liegt, werden alle Sets durchsucht
-    const hideEmpty = onlyMine && mine.size > 0 && !s;
-    return byRegion.filter((x) =>
-      (series === "all" || (x.series ?? "Sonstige") === series) && (!hideEmpty || mine.has(x.id)) &&
+    const hideEmpty = onlyMine && mine.size > 0 && !s; // Beim Suchen und solange noch nichts in der Sammlung liegt, werden alle Sets durchsucht
+    return byRegion.filter((x) => (!hideEmpty || mine.has(x.id)) &&
       (!s || [x.name_en, x.name_de, x.name_ja, x.name_ko, x.name_zh, x.series, x.id].some((n) => n?.toLowerCase().includes(s))
         || (mineCards.get(x.id) ?? []).some((c) => c.hay.includes(s))));
-  }, [byRegion, series, onlyMine, mine, mineCards, q]);
+  }, [byRegion, onlyMine, mine, mineCards, q]);
+  const seriesOptions = useMemo(() => {
+    const c = new Map<string, number>();
+    for (const x of visibleBase) { const k = x.series ?? "Sonstige"; c.set(k, (c.get(k) ?? 0) + 1); }
+    return [{ value: "all", label: "Alle Serien", sub: String(visibleBase.length) },
+      ...[...c].map(([k, n]) => ({ value: k, label: k, sub: String(n) }))];
+  }, [visibleBase]);
+  useEffect(() => { if (series !== "all" && !seriesOptions.some((o) => o.value === series)) setSeries("all"); }, [seriesOptions, series]);
+
+  const list = useMemo(() => visibleBase.filter((x) => series === "all" || (x.series ?? "Sonstige") === series), [visibleBase, series]);
   const total = sets.filter((x) => mine.has(x.id)).length;
 
   return (
