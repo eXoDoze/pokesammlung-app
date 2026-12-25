@@ -141,7 +141,10 @@ export default function CardScreen() {
   const pid = hv?.cardmarket_product_id ? String(hv.cardmarket_product_id) : null;
   const prodBild = pid && !bildFehler.includes(pid) ? `${SUPABASE_URL}/storage/v1/object/public/kartenbilder/${pid}.jpg` : null;
   const vLabels = variantLabels(card.card_variants);
-  const badge = hv ? (variantBadge(hv) || (hv.stamps ?? []).filter((x) => !/first|1st/i.test(x)).map((x) => stampLabel(x)).filter(Boolean).join(" · ")) : "";
+  // "Version 1/2/3" (Cardmarket-Versionen) nur anzeigen, wenn mindestens zwei verschiedene Versionen dieser Karte in der Sammlung liegen
+  const mehrereVersionen = new Set(mine.map((m) => m.item.variant_id).filter(Boolean)).size >= 2;
+  const vb = hv ? variantBadge(hv) : "";
+  const badge = hv ? ((/^Version \d+$/i.test(vb) && !mehrereVersionen ? "" : vb) || (hv.stamps ?? []).filter((x) => !/first|1st/i.test(x)).map((x) => stampLabel(x)).filter(Boolean).join(" · ")) : "";
   // Europa-Karten: kein Sprachfilter, denn hier hat noch niemand eine Sprache gewählt
   const urlOf = (v: Variant, extra: object = {}) => cardmarketUrl({ productId: v.cardmarket_product_id, languageCode: card.sets?.region && card.sets.region !== "international" ? lang : undefined, reverse: reverseFilterApplies(v.finish, card.card_variants), firstEd: isFirstEd(v.subtype, v.stamps), directUrl: card.cardmarket_url, ...extra });
   const Line = ({ title, sub, onPress, open }: { title: string; sub?: string; onPress: () => void; open?: boolean }) => (
