@@ -205,9 +205,8 @@ export async function valueHistory(items: Item[], days = 30): Promise<{ date: st
       if (!data || data.length < 1000) break;
     }
   }
-  const maxN = Math.max(0, ...[...sums.values()].map((s) => s.n));
-  // nur Tage mit nahezu vollständiger Abdeckung, sonst entstehen künstliche Sprünge
-  return [...sums.entries()].filter(([, s]) => s.n >= maxN * 0.9).sort(([a], [b]) => a.localeCompare(b))
+  // grober Überblick: alle Tage mit Preisen, auch wenn sich der Kartenbestand oder die Preisabdeckung geändert hat
+  return [...sums.entries()].sort(([a], [b]) => a.localeCompare(b))
     .map(([date, s]) => ({ date, value: Math.round(s.value * 100) / 100 }));
 }
 
