@@ -57,7 +57,7 @@ export default function Mehr() {
         <Btn title="Sammlung anlegen" kind="ghost" onPress={create} disabled={!name.trim()} />
         <H>Preise</H>
         <Sub>
-          Der Wert einer Karte ist der günstigste Preis im gewählten Zustand (alle Verkäufer, Cardmarket); zusätzlich siehst du den günstigsten Preis von Verkäufern aus Deutschland. Fehlt der Zustandspreis, zeigt die App den Ab-Preis, nur bei Karten aus gemischten Sprachprodukten bleibt der Wert leer. Ein selbst gesetzter Wert hat immer Vorrang. Zustandspreise werden wöchentlich (ab 25 €) bzw. monatlich aktualisiert.
+          Der Wert einer Karte ist der günstigste Preis im gewählten Zustand (alle Verkäufer, Cardmarket); zusätzlich siehst du den günstigsten Preis von Verkäufern aus Deutschland. Fehlt der Zustandspreis, zeigt die App den Cardmarket-Durchschnitt (Ø 7 Tage; der Ab-Preis ist oft eine schlechte Karte in fremder Sprache), nur bei Karten aus gemischten Sprachprodukten bleibt der Wert leer. Ein selbst gesetzter Wert hat immer Vorrang. Zustandspreise werden wöchentlich (ab 25 €) bzw. monatlich aktualisiert.
         </Sub>
         <H>Binder</H>
         <Sub>Beim Seitenwechsel im Binder (3×3 / 4×3) wie ein Buch umblättern.</Sub>

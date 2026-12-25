@@ -23,7 +23,7 @@ type Card = {
 };
 
 export default function CardScreen() {
-  const { cardId: raw } = useLocalSearchParams<{ cardId: string }>();
+  const { cardId: raw, produkt } = useLocalSearchParams<{ cardId: string; produkt?: string }>();
   const id = decodeURIComponent(String(raw));
   const { active } = useApp();
   const router = useRouter();
@@ -54,6 +54,8 @@ export default function CardScreen() {
         .eq("id", id).single();
       const c = data as any as Card | null;
       setCard(c);
+      const pv = produkt ? c?.card_variants.find((x) => String(x.cardmarket_product_id) === String(produkt)) : null;
+      if (pv) setHeroVid(pv.id);
       setJaProduct(await jaLinkProduct(id));
       setCond(await latestCondPrices([id]));
       supabase.rpc("card_versions", { p_card_id: id }).then(({ data: v }) => setVersionCount((v ?? []).length));
@@ -133,8 +135,9 @@ export default function CardScreen() {
     const minCond = condAll.length ? Math.min(...condAll) : null;
     const liveAll = mineV.find((p) => p.condition === liveCond && p.seller_scope !== "DE");
     const liveDe = mineV.find((p) => p.condition === liveCond && p.seller_scope === "DE");
-    const value = liveAll ? Number(liveAll.price) : low ?? minCond;
-    const label = liveAll ? `Günstigstes Angebot · ${condLabel} · alle Verkäufer` : low != null ? "Ab-Preis laut Preisliste · alle Zustände · alle Verkäufer" : minCond != null ? "Günstigster geladener Zustandspreis · alle Verkäufer" : "";
+    const avgPref = row && fits ? (rev ? (row.trend_foil ?? row.low_foil) : (row.avg7 ?? row.trend ?? row.low)) : null;
+    const value = liveAll ? Number(liveAll.price) : avgPref ?? minCond;
+    const label = liveAll ? `Günstigstes Angebot · ${condLabel} · alle Verkäufer` : avgPref != null ? (rev ? "Cardmarket-Trend · alle Zustände" : "Cardmarket-Durchschnitt Ø 7 Tage · alle Zustände") : minCond != null ? "Günstigster geladener Zustandspreis · alle Verkäufer" : "";
     return { row, rev, fits, trend, low, minCond, value, label, de: liveDe ? Number(liveDe.price) : null, at: liveAll ? liveAll.fetched_at : null };
   };
   const hc = hv ? calc(hv) : null;
@@ -282,7 +285,7 @@ export default function CardScreen() {
                   return (
                     <View key={v.id} style={{ marginBottom: 10 }}>
                       <Txt bold>{vLabels.get(v.id) ?? variantLabel(v)}</Txt>
-                      <Sub>Günstigster Preis (alle Zustände): {eur(c.low ?? c.minCond)}{c.trend != null ? ` · Trend: ${eur(c.trend)}` : ""}</Sub>
+                      <Sub>Ø 7 Tage: {eur(c.row && c.fits && !c.rev ? c.row.avg7 : c.trend ?? c.minCond)}{c.trend != null ? ` · Trend: ${eur(c.trend)}` : ""}</Sub>
                       {rows.length ? <Sub style={{ marginTop: 4 }}>Je Zustand: alle Verkäufer · nur Deutschland</Sub> : <Sub style={{ marginTop: 4 }}>Noch keine Zustandspreise geladen.</Sub>}
                       {rows.map((r) => <Sub key={r.cc.code}>{r.cc.label}: {eur(r.all ? Number(r.all.price) : null)} · {eur(r.de ? Number(r.de.price) : null)}{datum(r.all?.fetched_at ?? r.de?.fetched_at) ? ` · Stand ${datum(r.all?.fetched_at ?? r.de?.fetched_at)}` : ""}</Sub>)}
                     </View>

@@ -10,7 +10,7 @@ import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
 import { useTheme } from "../../lib/theme";
 
-type Mover = { kind: string; card_id: string; name_en: string | null; image_url: string | null; price_then: number; price_now: number; change_pct: number; aus_verlauf?: boolean; variant_label?: string | null; rarity?: string | null; price_trend?: number | null; condition?: string; is_graded?: boolean; grading_company?: string; grade?: number; then_at?: string; now_at?: string };
+type Mover = { kind: string; card_id: string; name_en: string | null; image_url: string | null; price_then: number; price_now: number; change_pct: number; aus_verlauf?: boolean; variant_label?: string | null; rarity?: string | null; price_trend?: number | null; cardmarket_product_id?: number | null; condition?: string; is_graded?: boolean; grading_company?: string; grade?: number; then_at?: string; now_at?: string };
 
 function MoverList({ rows, own, collectionId, tage = 7 }: { rows: Mover[]; own?: boolean; collectionId?: string; tage?: number }) {
   const t = useTheme();
@@ -18,7 +18,7 @@ function MoverList({ rows, own, collectionId, tage = 7 }: { rows: Mover[]; own?:
   // Meine Sammlung: direkt in die Sammlungskarte springen, Gesamtmarkt: allgemeine Kartenseite
   const oeffne = async (r: Mover) => {
     const karte = `/card/${encodeURIComponent(r.card_id)}`;
-    if (!own || !collectionId) { router.push(karte as any); return; }
+    if (!own || !collectionId) { router.push((r.cardmarket_product_id ? `${karte}?produkt=${r.cardmarket_product_id}` : karte) as any); return; }
     const { data } = await supabase.from("collection_items").select("id, condition, is_graded, grading_company, grade").eq("collection_id", collectionId).eq("card_id", r.card_id).eq("status", "owned");
     const l = (data ?? []) as any[];
     const treffer = l.find((x) => (r.is_graded ? x.is_graded && x.grading_company === r.grading_company && x.grade === r.grade : !x.is_graded && x.condition === r.condition)) ?? l[0];
@@ -43,7 +43,6 @@ function MoverList({ rows, own, collectionId, tage = 7 }: { rows: Mover[]; own?:
               </View>
             ) : null}
             <Sub>{own && r.condition ? `${r.is_graded ? `${r.grading_company} ${r.grade}` : r.condition} · ` : ""}{!own ? (r.aus_verlauf === false ? "Ø 30 → Ø 7 Tage: " : `Ø ${tage} Tage: `) : ""}{eur(r.price_then)} → {eur(r.price_now)}</Sub>
-            {!own && r.price_trend != null ? <Sub>Ab-Preis aktuell: {eur(r.price_trend)}</Sub> : null}
           </View>
           <Pill label={pct(r.change_pct)} tone={r.change_pct >= 0 ? "good" : "bad"} />
         </Pressable>
@@ -152,7 +151,7 @@ export default function Start() {
         <H>Top-Mover: meine Sammlung</H>
         <MoverList rows={own} own collectionId={active?.id} />
         <H>Top-Mover: Gesamtmarkt</H>
-        <Sub style={{ marginBottom: 8 }}>Veränderung des Cardmarket-Durchschnittspreises (Ø 7 bzw. 30 Tage, wie auf der Kartenseite), alle Zustände gemischt, Karten ab 5 €. „Ab-Preis“ ist das günstigste Angebot jetzt.</Sub>
+        <Sub style={{ marginBottom: 8 }}>Veränderung des Cardmarket-Durchschnittspreises (Ø 7 bzw. 30 Tage, wie auf der Kartenseite), alle Zustände gemischt, Karten ab 5 €.</Sub>
         <MoverList rows={market} tage={days} />
       </ScrollView>
     </Screen>

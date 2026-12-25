@@ -136,9 +136,9 @@ export const priceGuideFits = (lang: string | null | undefined, v: Pick<Variant,
 // Wert je Stück (Sammlungswert):
 //  1. eigener Wert (immer Vorrang)
 //  2. günstigstes Angebot im eigenen Zustand, alle Verkäufer ("zustand")
-//  3. günstigster Preis laut Cardmarket-Preisdatei, alle Zustände und Verkäufer ("ab") – nur wenn Karte und Produkt
+//  3. Cardmarket-Durchschnitt Ø 7 Tage laut Preisdatei ("markt") – nur wenn Karte und Produkt
 //     zur selben Sprachgruppe gehören (sonst kein Preis, damit nichts Ungenaues angezeigt wird)
-//  4. nur wenn es keinen Ab-Preis gibt: Cardmarket-Trend ("markt")
+//  4. (entfällt: Trend/Ab-Preis dienen nur als Ersatz, wenn kein Durchschnitt da ist)
 //  5. Karten aus TCGplayer-Sets ohne Cardmarket-Produkt: TCGplayer-Marktpreis in Euro ("markt", scope "TCGplayer")
 export function valueOf(item: Item, prices: Map<number, PriceRow>, cond: CondPrice[], tcg?: Map<string, TcgPrice>): Value {
   if (item.manual_value != null) return { price: Number(item.manual_value), kind: "eigen" };
@@ -152,10 +152,9 @@ export function valueOf(item: Item, prices: Map<number, PriceRow>, cond: CondPri
     const row = v?.cardmarket_product_id && priceGuideFits(item.language, v) ? prices.get(Number(v.cardmarket_product_id)) : undefined;
     if (row) {
       const rev = item.finish === "reverse_holo";
-      const low = rev ? row.low_foil : row.low;
-      if (low != null) return { price: Number(low), kind: "ab" };
-      const trend = rev ? row.trend_foil : row.trend;
-      if (trend != null) return { price: Number(trend), kind: "markt" };
+      // Cardmarket-Durchschnitt (Ø 7 Tage), nicht der Ab-Preis: der ist meist eine schlechte Karte in fremder Sprache
+      const avg = rev ? (row.trend_foil ?? row.low_foil) : (row.avg7 ?? row.trend ?? row.low);
+      if (avg != null) return { price: Number(avg), kind: "markt" };
     }
     const t = tcg?.get(item.card_id);
     if (t?.market_eur != null) return { price: Number(t.market_eur), kind: "markt", scope: "TCGplayer" };
@@ -177,7 +176,7 @@ export async function valuesForItems(items: Item[]) {
   return new Map(items.map((i) => [i.id, valueOf(i, prices, cond, tcg)] as const));
 }
 
-// Verlauf des Sammlungswerts (Ab-Preis, ohne Graded) aus den gespeicherten Tagespreisen
+// Verlauf des Sammlungswerts (Ø 7 Tage, ohne Graded) aus den gespeicherten Tagespreisen
 export async function valueHistory(items: Item[], days = 30): Promise<{ date: string; value: number }[]> {
   const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
   const byProduct = new Map<number, { qty: number; foil: boolean }[]>();
@@ -192,12 +191,12 @@ export async function valueHistory(items: Item[], days = 30): Promise<{ date: st
   const sums = new Map<string, { value: number; n: number }>();
   for (const ids of chunk([...byProduct.keys()], 100)) {
     for (let from = 0; ; from += 1000) {
-      const { data } = await supabase.from("cardmarket_prices").select("cardmarket_product_id,snapshot_date,trend,trend_foil,low,low_foil")
+      const { data } = await supabase.from("cardmarket_prices").select("cardmarket_product_id,snapshot_date,trend,trend_foil,low,low_foil,avg7")
         .in("cardmarket_product_id", ids).eq("source", "cardmarket_file").gte("snapshot_date", since)
         .order("snapshot_date").range(from, from + 999);
       for (const r of (data ?? []) as any[]) {
         for (const u of byProduct.get(Number(r.cardmarket_product_id)) ?? []) {
-          const p = u.foil ? (r.low_foil ?? r.trend_foil) : (r.low ?? r.trend);
+          const p = u.foil ? (r.trend_foil ?? r.low_foil) : (r.avg7 ?? r.trend ?? r.low);
           if (p == null) continue;
           const s = sums.get(r.snapshot_date) ?? { value: 0, n: 0 };
           s.value += Number(p) * u.qty; s.n += 1; sums.set(r.snapshot_date, s);

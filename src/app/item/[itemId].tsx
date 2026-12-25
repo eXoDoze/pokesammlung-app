@@ -76,7 +76,7 @@ export default function ItemScreen() {
   const kindLabel = val
     ? val.kind === "zustand" ? `Günstigstes Angebot · ${conditionLabel(item.condition)} · alle Verkäufer${val.at ? ` · Stand ${new Date(val.at).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}` : ""}`
       : val.kind === "ab" ? "Günstigstes Angebot · alle Zustände · alle Verkäufer"
-      : val.kind === "markt" ? "Cardmarket-Trend (kein günstigster Preis vorhanden)"
+      : val.kind === "markt" ? (val.scope === "TCGplayer" ? "TCGplayer-Marktpreis" : "Cardmarket-Durchschnitt (Ø 7 Tage, alle Zustände)")
       : "Eigener Wert (hat Vorrang vor Cardmarket)"
     : "";
 
@@ -195,7 +195,7 @@ export default function ItemScreen() {
               </View>
             </View>
           )}
-          {val?.kind === "ab" && !item.is_graded && !rev ? <Sub style={{ marginTop: 6 }}>Der Preis für „{conditionLabel(item.condition)}" wird beim nächsten Preis-Update ergänzt. Bis dahin gilt der günstigste Preis über alle Zustände.</Sub> : null}
+          {val?.kind === "markt" && val.scope !== "TCGplayer" && !item.is_graded && !rev ? <Sub style={{ marginTop: 6 }}>Der Preis für „{conditionLabel(item.condition)}" wird beim nächsten Preis-Update ergänzt. Bis dahin gilt der Cardmarket-Durchschnitt (Ø 7 Tage) über alle Zustände.</Sub> : null}
           {(trend != null || low != null) && (
             <Sub style={{ marginTop: 8, fontSize: 12 }}>
               {low != null ? `Ab (alle Zustände): ${eur(low)}` : ""}{low != null && trend != null ? "  ·  " : ""}{trend != null ? `Trend (Mischzustände): ${eur(trend)}` : ""}
