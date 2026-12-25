@@ -41,7 +41,6 @@ export default function CardScreen() {
   const [heroVid, setHeroVid] = useState<string | null>(null);
   const [openPrices, setOpenPrices] = useState(false);
   const [openFehler, setOpenFehler] = useState(false);
-  const [openLinks, setOpenLinks] = useState(false);
   const [openMine, setOpenMine] = useState(false);
   const [nameEdit, setNameEdit] = useState<string | null>(null); // Eingabe für den echten Versionsnamen (null = Eingabe zu)
   const [nameBusy, setNameBusy] = useState(false);
@@ -230,7 +229,7 @@ export default function CardScreen() {
               </>
             )}
             <Sub style={{ marginTop: 12 }}>Zustand für die Preisabfrage</Sub>
-            <Row>{CONDITIONS.map((c) => <Chip key={c.code} label={c.label} on={liveCond === c.code} onPress={() => setLiveCond(c.code)} />)}</Row>
+            <Row>{CONDITIONS.map((c) => <Chip klein key={c.code} label={c.label} on={liveCond === c.code} onPress={() => setLiveCond(c.code)} />)}</Row>
             {hv && <Btn title={`Aktuellen Preis laden (${condLabel})`} onPress={() => loadLive(hv)} busy={liveBusy === hv.id} disabled={!hv.cardmarket_product_id && !jaProduct} />}
             {hv && liveBusy === hv.id ? <Sub style={{ marginTop: 4 }}>Der Preis wird live von Cardmarket geholt. Das kann bis zu etwa 1–2 Minuten dauern.</Sub> : null}
             {hv && liveMsg[hv.id] ? <Sub style={{ marginTop: 4 }}>{liveMsg[hv.id]}</Sub> : null}
@@ -269,7 +268,7 @@ export default function CardScreen() {
                 ))}
               </>
             )}
-            <Line title="Preise je Zustand" sub="Günstigste Angebote nach Zustand" open={openPrices} onPress={() => setOpenPrices((x) => !x)} />
+            <Line title="Preise & Cardmarket" sub="Preise je Zustand, Links zu Cardmarket und eBay" open={openPrices} onPress={() => setOpenPrices((x) => !x)} />
             {openPrices && (
               <View style={{ padding: 16, borderBottomColor: t.line, borderBottomWidth: 1 }}>
                 {card.card_variants.map((v) => {
@@ -290,8 +289,7 @@ export default function CardScreen() {
                 })}
               </View>
             )}
-            <Line title="Auf Cardmarket & eBay ansehen" open={openLinks} onPress={() => setOpenLinks((x) => !x)} />
-            {openLinks && (
+            {openPrices && (
               <View style={{ padding: 16, borderBottomColor: t.line, borderBottomWidth: 1 }}>
                 {jaProduct && !card.card_variants.some((v) => v.cardmarket_product_id) && (
                   <Btn kind="ghost" title="Cardmarket (Japanisch, alle Verkäufer)" onPress={() => Linking.openURL(cardmarketUrl({ productId: jaProduct, languageCode: "ja", directUrl: card.cardmarket_url })!)} />

@@ -57,14 +57,14 @@ export function Btn({ title, onPress, kind = "primary", disabled, busy }: {
 }
 export const BOOSTER_ICON = require("../../assets/images/booster-icon.png");
 
-export function Chip({ label, on, onPress, icon }: { label: string; on?: boolean; onPress?: () => void; icon?: any }) {
+export function Chip({ label, on, onPress, icon, klein }: { label: string; on?: boolean; onPress?: () => void; icon?: any; klein?: boolean }) {
   const t = useTheme();
   return (
     <Pressable onPress={onPress}
-      style={{ backgroundColor: on ? t.accent : t.chip, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12, marginRight: 6, marginBottom: 6 }}>
+      style={{ backgroundColor: on ? t.accent : t.chip, borderRadius: 999, paddingVertical: klein ? 5 : 7, paddingHorizontal: klein ? 9 : 12, marginRight: klein ? 5 : 6, marginBottom: klein ? 5 : 6 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         {icon ? <Image source={icon} style={{ width: 14, height: 19 }} contentFit="contain" /> : null}
-        <Text style={{ color: on ? t.accentText : t.text, fontSize: 13, fontWeight: on ? "700" : "400" }}>{label}</Text>
+        <Text style={{ color: on ? t.accentText : t.text, fontSize: klein ? 12 : 13, fontWeight: on ? "700" : "400" }}>{label}</Text>
       </View>
     </Pressable>
   );
