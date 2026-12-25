@@ -5,6 +5,7 @@ import { Alert, Linking, Pressable, ScrollView, View } from "react-native";
 import { BinderZuweisen } from "../../components/BinderZuweisen";
 import { CardTags } from "../../components/CardTags";
 import { HoloFoil } from "../../components/HoloFoil";
+import { FehlerMelden } from "../../components/FehlerMelden";
 import { FormValues, ItemForm } from "../../components/ItemForm";
 import { bildQuelle, BOOSTER_ICON, Btn, CardImg, Field, H, Panel, Pill, Screen, Segmented, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, ITEM_SELECT, Item, PriceRow, Value, findCond, latestCondPrices, latestPrices, priceGuideFits, valuesForItems, jaLinkProduct, pickVariant } from "../../lib/data";
@@ -28,6 +29,7 @@ export default function ItemScreen() {
   const [cond, setCond] = useState<CondPrice[]>([]);
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveMsg, setLiveMsg] = useState("");
+  const [openFehler, setOpenFehler] = useState(false);
   // Ersatzanzeige: günstigstes Angebot aus dem Cardmarket-Katalog (cm_liste). Wird nur angezeigt, nie in Summen gerechnet.
   const [katalog, setKatalog] = useState<{ price: number; at: string | null } | null>(null);
 
@@ -195,6 +197,13 @@ export default function ItemScreen() {
         <H>{isWish ? "Gekauft? Zustand und Kaufpreis eintragen" : "Eintrag bearbeiten"}</H>
         {isWish && <Sub>Diese Karte steht auf deiner Wunschliste. Mit „In Sammlung übernehmen“ wandert sie samt Zustand, Kaufpreis und Datum in deine Sammlung.</Sub>}
         <ItemForm variants={variants} region={item.cards.sets?.region ?? "international"} initial={{ ...item, variant_id: v?.id ?? null }} onSave={save} saveLabel={isWish ? "In Sammlung übernehmen" : "Speichern"} />
+        <View style={{ marginTop: 14, marginBottom: 14, borderRadius: 18, borderWidth: 1, borderColor: "#2a2a55", overflow: "hidden" }}>
+          <Pressable onPress={() => setOpenFehler((x) => !x)} style={{ padding: 16 }}>
+            <Txt bold>Fehler melden {openFehler ? "⌃" : "⌄"}</Txt>
+            <Sub>Preis, Version, Set, Bild, Sprache … falsch?</Sub>
+          </Pressable>
+          {openFehler && <FehlerMelden cardId={item.card_id} variantId={v?.id ?? null} itemId={item.id} />}
+        </View>
         <Btn kind="danger" title={isWish ? "Von der Wunschliste entfernen" : "Eintrag löschen"} onPress={remove} />
       </ScrollView>
     </Screen>
