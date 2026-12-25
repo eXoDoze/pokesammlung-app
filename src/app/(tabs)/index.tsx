@@ -12,14 +12,23 @@ import { useTheme } from "../../lib/theme";
 
 type Mover = { kind: string; card_id: string; name_en: string | null; image_url: string | null; price_then: number; price_now: number; change_pct: number; aus_verlauf?: boolean; variant_label?: string | null; rarity?: string | null; price_trend?: number | null; condition?: string; is_graded?: boolean; grading_company?: string; grade?: number; then_at?: string; now_at?: string };
 
-function MoverList({ rows, own }: { rows: Mover[]; own?: boolean }) {
+function MoverList({ rows, own, collectionId }: { rows: Mover[]; own?: boolean; collectionId?: string }) {
   const t = useTheme();
   const router = useRouter();
+  // Meine Sammlung: direkt in die Sammlungskarte springen, Gesamtmarkt: allgemeine Kartenseite
+  const oeffne = async (r: Mover) => {
+    const karte = `/card/${encodeURIComponent(r.card_id)}`;
+    if (!own || !collectionId) { router.push(karte as any); return; }
+    const { data } = await supabase.from("collection_items").select("id, condition, is_graded, grading_company, grade").eq("collection_id", collectionId).eq("card_id", r.card_id).eq("status", "owned");
+    const l = (data ?? []) as any[];
+    const treffer = l.find((x) => (r.is_graded ? x.is_graded && x.grading_company === r.grading_company && x.grade === r.grade : !x.is_graded && x.condition === r.condition)) ?? l[0];
+    router.push((treffer ? `/item/${treffer.id}` : karte) as any);
+  };
   if (!rows.length) return <Empty text={own ? "Noch keine Daten: Zustandspreise brauchen zwei Messzeitpunkte im gewählten Zeitraum." : "Noch keine Daten."} />;
   return (
     <Panel style={{ padding: 6 }}>
       {rows.map((r, i) => (
-        <Pressable key={r.card_id + i + (r.condition ?? "")} onPress={() => router.push(`/card/${encodeURIComponent(r.card_id)}`)}
+        <Pressable key={r.card_id + i + (r.condition ?? "")} onPress={() => oeffne(r)}
           style={{ flexDirection: "row", alignItems: "center", padding: 8, gap: 12, borderTopWidth: i ? 1 : 0, borderTopColor: t.line }}>
           <Thumb uri={r.image_url} w={40} />
           <View style={{ flex: 1 }}>
@@ -141,7 +150,7 @@ export default function Start() {
           <Segmented value={String(days)} onChange={(v) => setDays(Number(v))} options={[{ value: "7", label: "7 Tage" }, { value: "30", label: "30 Tage" }]} />
         </View>
         <H>Top-Mover: meine Sammlung</H>
-        <MoverList rows={own} own />
+        <MoverList rows={own} own collectionId={active?.id} />
         <H>Top-Mover: Gesamtmarkt</H>
         <Sub style={{ marginBottom: 8 }}>Cardmarket-Durchschnitt (7 bzw. 30 Tage, alle Zustände gemischt), Karten ab 5 €.</Sub>
         <MoverList rows={market} />
