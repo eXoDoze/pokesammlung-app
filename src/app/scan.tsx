@@ -186,7 +186,7 @@ export default function Scan() {
     if (!cam.current || busy) return;
     setBusy(true); setMsg("");
     try {
-      const pic = await cam.current.takePictureAsync({ quality: 0.9 });
+      const pic = await cam.current.takePictureAsync({ quality: 0.9, shutterSound: false });
       // Texterkennung und Bilderkennung (Bildserver) starten gleichzeitig; das Textergebnis erscheint sofort,
       // die Bild-Treffer werden danach eingearbeitet, sobald der Server geantwortet hat
       const id = ++scanId.current;
@@ -320,7 +320,7 @@ export default function Scan() {
       <Stack.Screen options={{ title: added.length ? `Scanner · ${added.length} hinzugefügt` : "Karte scannen" }} />
       {showCamera && (
         <View style={{ flex: 1 }}>
-          <CameraView ref={cam} style={{ flex: 1 }} facing="back" zoom={zoom} enableTorch={torch} autofocus="on" />
+          <CameraView ref={cam} style={{ flex: 1 }} facing="back" zoom={zoom} enableTorch={torch} autofocus="on" animateShutter={false} selectedLens="builtInWideAngleCamera" />
           <View pointerEvents="none" style={{ position: "absolute", top: 24, left: 0, right: 0, bottom: 150, alignItems: "center", justifyContent: "center" }}>
             <View style={{ width: "72%", aspectRatio: 0.716, borderWidth: 2, borderColor: t.accent, borderRadius: 14 }} />
           </View>
