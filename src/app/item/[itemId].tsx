@@ -6,7 +6,7 @@ import { BinderZuweisen } from "../../components/BinderZuweisen";
 import { CardTags } from "../../components/CardTags";
 import { HoloFoil } from "../../components/HoloFoil";
 import { FormValues, ItemForm } from "../../components/ItemForm";
-import { bildQuelle, Btn, CardImg, Field, H, Panel, Pill, Screen, Segmented, Stat, Sub, Txt } from "../../components/ui";
+import { bildQuelle, BOOSTER_ICON, Btn, CardImg, Field, H, Panel, Pill, Screen, Segmented, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, ITEM_SELECT, Item, PriceRow, Value, findCond, latestCondPrices, latestPrices, priceGuideFits, valuesForItems, jaLinkProduct, pickVariant } from "../../lib/data";
 import { cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, conditionLabel, deToIso, eur, isoToDe, setTitle, todayDe } from "../../lib/labels";
 import { supabase } from "../../lib/supabase";
@@ -136,7 +136,7 @@ export default function ItemScreen() {
           <Pressable onPress={() => router.push(`/set/${encodeURIComponent(item.cards.set_id)}`)}><Pill label={`${setTitle(item.cards.sets as any)} ›`} tone="accent" /></Pressable>
           {item.cards.number ? <Pill label={`#${item.cards.number}`} /> : null}
           {rarity && rarity !== "None" ? <Pill label={rarity} /> : null}
-          {item.self_pulled ? <Pill label="📦 selbst gezogen" tone="good" /> : null}
+          {item.self_pulled ? <Pill icon={BOOSTER_ICON} label="selbst gezogen" tone="good" /> : null}
           <CardTags card={{ name_en: item.cards.name_en, rarity }} />
         </View>
 

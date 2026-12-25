@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { View } from "react-native";
 import type { Variant } from "../lib/data";
 import { CONDITIONS, FINISH_LABEL, GRADERS, LANGUAGES, deToIso, isFirstEd, isShadowless, isoToDe, langsForRegion, variantLabel, variantLabels } from "../lib/labels";
-import { Btn, Chip, Field, Row, Sub } from "./ui";
+import { BOOSTER_ICON, Btn, Chip, Field, Row, Sub } from "./ui";
 
 export type FormValues = {
   variant_id: string | null; finish: string; is_first_edition: boolean; is_shadowless: boolean;
@@ -122,7 +122,7 @@ export function ItemForm({ variants, initial, onSave, saveLabel, lockVariant, de
       <Sub>Herkunft</Sub>
       <Row>
         <Chip label="Gekauft / getauscht" on={!pulled} onPress={() => setPulled(false)} />
-        <Chip label="📦 Selbst gezogen" on={pulled} onPress={() => setPulled(true)} />
+        <Chip icon={BOOSTER_ICON} label="Selbst gezogen" on={pulled} onPress={() => setPulled(true)} />
       </Row>
       {!pulled && <Field label="Kaufpreis pro Stück (€)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="optional" />}
       <Field label="Eigener Wert pro Stück (€)" value={manual} onChangeText={setManual} keyboardType="decimal-pad" placeholder="optional – hat immer Vorrang vor Cardmarket" />

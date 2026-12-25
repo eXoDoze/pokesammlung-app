@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, Text, View, useWindowDimensions } from "react-native";
-import { CardImg, Chip, Empty, Field, Pill, Row, Screen, Segmented, Sub, Thumb } from "../components/ui";
+import { BOOSTER_ICON, CardImg, Chip, Empty, Field, Pill, Row, Screen, Segmented, Sub, Thumb } from "../components/ui";
 import { Item, Value, fetchItems, valuesForItems } from "../lib/data";
 import { FINISH_LABEL, cardName, conditionLabel, eur, isoToDe, setTitle, stampLabel } from "../lib/labels";
 import { useApp } from "../lib/session";
@@ -181,7 +181,7 @@ export default function Bestand() {
                     <Pill label={i.is_graded ? `${i.grading_company} ${i.grade}` : conditionLabel(i.condition)} tone="accent" />
                     <Pill label={i.language.toUpperCase()} />
                     {levels[i.card_id] ? <Pill label={`Lv.${levels[i.card_id]}`} /> : null}
-                    {i.self_pulled ? <Pill label="📦 selbst gezogen" tone="good" /> : null}
+                    {i.self_pulled ? <Pill icon={BOOSTER_ICON} label="selbst gezogen" tone="good" /> : null}
                     {i.is_first_edition ? <Pill label="1st Edition" tone="accent" /> : null}
                     {i.is_shadowless ? <Pill label="Shadowless" /> : null}
                     {view === "owned" && binders.length > 0 && !inBinders.get(i.id)?.size ? <Pill label="in keinem Binder" /> : null}

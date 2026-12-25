@@ -55,12 +55,17 @@ export function Btn({ title, onPress, kind = "primary", disabled, busy }: {
     </Pressable>
   );
 }
-export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPress?: () => void }) {
+export const BOOSTER_ICON = require("../../assets/images/booster-icon.png");
+
+export function Chip({ label, on, onPress, icon }: { label: string; on?: boolean; onPress?: () => void; icon?: any }) {
   const t = useTheme();
   return (
     <Pressable onPress={onPress}
       style={{ backgroundColor: on ? t.accent : t.chip, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12, marginRight: 6, marginBottom: 6 }}>
-      <Text style={{ color: on ? t.accentText : t.text, fontSize: 13, fontWeight: on ? "700" : "400" }}>{label}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        {icon ? <Image source={icon} style={{ width: 14, height: 19 }} contentFit="contain" /> : null}
+        <Text style={{ color: on ? t.accentText : t.text, fontSize: 13, fontWeight: on ? "700" : "400" }}>{label}</Text>
+      </View>
     </Pressable>
   );
 }
@@ -151,13 +156,16 @@ export function Dropdown({ label, value, options, onChange, flex }: { label: str
 }
 
 // Kleines Etikett (z. B. Zustand, Sprache, Ausführung)
-export function Pill({ label, tone }: { label: string; tone?: "accent" | "good" | "bad" | "muted" }) {
+export function Pill({ label, tone, icon }: { label: string; tone?: "accent" | "good" | "bad" | "muted"; icon?: any }) {
   const t = useTheme();
   const bg = tone === "good" ? t.good + "26" : tone === "bad" ? t.bad + "26" : tone === "accent" ? t.accent + "33" : t.chip;
   const fg = tone === "good" ? t.good : tone === "bad" ? t.bad : tone === "accent" ? t.accent : t.sub;
   return (
     <View style={{ backgroundColor: bg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginRight: 5, marginTop: 4 }}>
-      <Text style={{ color: fg, fontSize: 11, fontWeight: "700" }}>{label}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+        {icon ? <Image source={icon} style={{ width: 10, height: 13 }} contentFit="contain" /> : null}
+        <Text style={{ color: fg, fontSize: 11, fontWeight: "700" }}>{label}</Text>
+      </View>
     </View>
   );
 }
