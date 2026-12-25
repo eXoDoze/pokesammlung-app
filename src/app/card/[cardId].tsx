@@ -151,7 +151,7 @@ export default function CardScreen() {
   const Line = ({ title, sub, onPress, open }: { title: string; sub?: string; onPress: () => void; open?: boolean }) => (
     <Pressable onPress={onPress} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 15, paddingHorizontal: 16, borderBottomColor: t.line, borderBottomWidth: 1 }}>
       <View style={{ flex: 1 }}><Txt bold>{title}</Txt>{sub ? <Sub>{sub}</Sub> : null}</View>
-      <Txt style={{ color: t.accent, fontSize: 18 }}>{open === undefined ? "›" : open ? "⌃" : "⌄"}</Txt>
+      <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: t.chip, alignItems: "center", justifyContent: "center" }}><Txt style={{ color: t.accent, fontSize: 18, fontWeight: "700", transform: [{ rotate: open === undefined ? "0deg" : open ? "-90deg" : "90deg" }] }}>›</Txt></View>
     </Pressable>
   );
 

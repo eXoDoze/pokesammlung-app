@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, View } from "react-native";
+import { AufklappBox, AufklappZeile } from "../../components/Aufklapp";
 import { BinderZuweisen } from "../../components/BinderZuweisen";
 import { CardTags } from "../../components/CardTags";
 import { HoloFoil } from "../../components/HoloFoil";
@@ -31,6 +32,7 @@ export default function ItemScreen() {
   const [liveMsg, setLiveMsg] = useState("");
   const [openFehler, setOpenFehler] = useState(false);
   const [openEdit, setOpenEdit] = useState(false);
+  const [preisEdit, setPreisEdit] = useState<string | null>(null);
   const [openBinder, setOpenBinder] = useState(false);
   const [openPreise, setOpenPreise] = useState(false);
   // Ersatzanzeige: günstigstes Angebot aus dem Cardmarket-Katalog (cm_liste). Wird nur angezeigt, nie in Summen gerechnet.
@@ -118,7 +120,7 @@ export default function ItemScreen() {
   const isWish = item.status === "wishlist";
   const isClosed = item.status === "sold" || item.status === "traded";
   const remove = () =>
-    Alert.alert(isWish ? "Von der Wunschliste entfernen?" : "Eintrag löschen?", `${cardName(item.cards)} ${isWish ? "von der Wunschliste" : "aus der Sammlung"} entfernen?`, [
+    Alert.alert(isWish ? "Von der Wunschliste entfernen?" : "Eintrag löschen?", `${cardName(item.cards)} ${isWish ? "von der Wunschliste" : "aus der Sammlung"} entfernen? Das kann nicht rückgängig gemacht werden.`, [
       { text: "Abbrechen", style: "cancel" },
       { text: "Löschen", style: "destructive", onPress: async () => { await supabase.from("collection_items").delete().eq("id", item.id); router.back(); } },
     ]);
@@ -169,11 +171,29 @@ export default function ItemScreen() {
             const gv = val ? (val.price - kosten) * item.quantity : null;
             return (
               <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
-                <Stat label={item.self_pulled ? "Selbst gezogen" : item.gifted ? "Geschenkt" : "Gekauft für"} value={eur(kosten)} />
+                <Pressable style={{ flex: 1 }} disabled={!!(item.self_pulled || item.gifted)} onPress={() => setPreisEdit(String(kosten).replace(".", ","))}>
+                  <Stat label={item.self_pulled ? "Selbst gezogen" : item.gifted ? "Geschenkt" : "Gekauft für ✎"} value={eur(kosten)} />
+                </Pressable>
                 <Stat label="Gewinn / Verlust" value={gv == null ? "–" : `${gv >= 0 ? "+" : "−"}${eur(Math.abs(gv))}`} />
               </View>
             );
           })()}
+          {preisEdit !== null && (
+            <View style={{ marginTop: 8 }}>
+              <Field label="Kaufpreis pro Stück (€)" value={preisEdit} onChangeText={setPreisEdit} keyboardType="decimal-pad" />
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <View style={{ flex: 1 }}><Btn title="Speichern" onPress={async () => {
+                  const n = Number(preisEdit.replace(",", "."));
+                  if (!isFinite(n) || n < 0) { Alert.alert("Preis ungültig", "Bitte eine Zahl eingeben, z. B. 12,50"); return; }
+                  const { error } = await supabase.from("collection_items").update({ purchase_price: n }).eq("id", item.id);
+                  if (error) { Alert.alert("Fehler", error.message); return; }
+                  setItem({ ...item, purchase_price: n });
+                  setPreisEdit(null);
+                }} /></View>
+                <View style={{ flex: 1 }}><Btn kind="ghost" title="Abbrechen" onPress={() => setPreisEdit(null)} /></View>
+              </View>
+            </View>
+          )}
           {val?.kind === "ab" && !item.is_graded && !rev ? <Sub style={{ marginTop: 6 }}>Der Preis für „{conditionLabel(item.condition)}" wird beim nächsten Preis-Update ergänzt. Bis dahin gilt der günstigste Preis über alle Zustände.</Sub> : null}
           {(trend != null || low != null) && (
             <Sub style={{ marginTop: 8, fontSize: 12 }}>
@@ -202,11 +222,8 @@ export default function ItemScreen() {
             <Btn kind="ghost" title="Abbrechen" onPress={() => setClosing(false)} />
           </Panel>
         ) : null}
-        <View style={{ marginTop: 14, borderRadius: 18, borderWidth: 1, borderColor: "#2a2a55", overflow: "hidden" }}>
-          <Pressable onPress={() => setOpenEdit((x) => !x)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 15, paddingHorizontal: 16, borderBottomColor: "#2a2a55", borderBottomWidth: 1 }}>
-            <View style={{ flex: 1 }}><Txt bold>isWish ? "Zustand und Kaufpreis eintragen" : "Eintrag bearbeiten"</Txt>{<Sub>Version, Zustand, Anzahl, Herkunft, Kaufpreis, Notiz</Sub>}</View>
-            <Txt style={{ fontSize: 18, color: "#8b6cf0" }}>{openEdit ? "⌃" : "⌄"}</Txt>
-          </Pressable>
+        <AufklappBox>
+          <AufklappZeile title={isWish ? "Zustand und Kaufpreis eintragen" : "Eintrag bearbeiten"} sub="Version, Zustand, Anzahl, Herkunft, Kaufpreis, Notiz" open={openEdit} onPress={() => setOpenEdit((x) => !x)} />
           {openEdit && (
             <View style={{ padding: 16 }}>
               {isWish && <Sub>Diese Karte steht auf deiner Wunschliste. Mit „In Sammlung übernehmen“ wandert sie samt Zustand, Kaufpreis und Datum in deine Sammlung.</Sub>}
@@ -215,17 +232,11 @@ export default function ItemScreen() {
           )}
           {!isWish && !isClosed && (
             <>
-          <Pressable onPress={() => setOpenBinder((x) => !x)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 15, paddingHorizontal: 16, borderBottomColor: "#2a2a55", borderBottomWidth: 1 }}>
-            <View style={{ flex: 1 }}><Txt bold>"Binder"</Txt>{null}</View>
-            <Txt style={{ fontSize: 18, color: "#8b6cf0" }}>{openBinder ? "⌃" : "⌄"}</Txt>
-          </Pressable>
+          <AufklappZeile title="Binder" open={openBinder} onPress={() => setOpenBinder((x) => !x)} />
               {openBinder && <View style={{ padding: 16 }}><BinderZuweisen itemId={item.id} /></View>}
             </>
           )}
-          <Pressable onPress={() => setOpenPreise((x) => !x)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 15, paddingHorizontal: 16, borderBottomColor: "#2a2a55", borderBottomWidth: 1 }}>
-            <View style={{ flex: 1 }}><Txt bold>"Preise & Cardmarket"</Txt>{<Sub>Links zu Cardmarket</Sub>}</View>
-            <Txt style={{ fontSize: 18, color: "#8b6cf0" }}>{openPreise ? "⌃" : "⌄"}</Txt>
-          </Pressable>
+          <AufklappZeile title="Preise & Cardmarket" sub="Links zu Cardmarket" open={openPreise} onPress={() => setOpenPreise((x) => !x)} />
           {openPreise && (
             <View style={{ padding: 16 }}>
           {url && <Btn kind="ghost" title="Auf Cardmarket ansehen (alle Verkäufer)" onPress={() => Linking.openURL(url)} />}
@@ -233,15 +244,12 @@ export default function ItemScreen() {
           {urlPlain && !val && <Btn kind="ghost" title="Auf Cardmarket ansehen (ohne Filter)" onPress={() => Linking.openURL(urlPlain)} />}
             </View>
           )}
-          <Pressable onPress={() => setOpenFehler((x) => !x)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 15, paddingHorizontal: 16, borderBottomColor: "#2a2a55", borderBottomWidth: 1 }}>
-            <View style={{ flex: 1 }}><Txt bold>"Fehler melden"</Txt>{<Sub>Preis, Version, Set, Bild, Sprache … falsch?</Sub>}</View>
-            <Txt style={{ fontSize: 18, color: "#8b6cf0" }}>{openFehler ? "⌃" : "⌄"}</Txt>
-          </Pressable>
+          <AufklappZeile title="Fehler melden" sub="Preis, Version, Set, Bild, Sprache … falsch?" open={openFehler} onPress={() => setOpenFehler((x) => !x)} />
           {openFehler && <FehlerMelden cardId={item.card_id} variantId={v?.id ?? null} itemId={item.id} />}
-        </View>
+        </AufklappBox>
         <View style={{ height: 14 }} />
         {isWish || isClosed || closing ? null : <Btn title="Verkauft / getauscht …" onPress={() => setClosing(true)} />}
-        <Btn kind="ghost" title={isWish ? "Von der Wunschliste entfernen" : "Eintrag löschen"} onPress={remove} />
+        <Btn kind="danger" title={isWish ? "Von der Wunschliste entfernen" : "Eintrag löschen"} onPress={remove} />
       </ScrollView>
     </Screen>
   );
