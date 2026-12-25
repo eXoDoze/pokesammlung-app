@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, Text, View, useWindowDimensions } from "react-native";
-import { BOOSTER_ICON, CardImg, Chip, Empty, Field, Pill, Row, Screen, Segmented, Sub, Thumb } from "../components/ui";
+import { BOOSTER_ICON, CardImg, Chip, Dropdown, Empty, Field, Pill, Row, Screen, Segmented, Sub, Thumb } from "../components/ui";
 import { Item, Value, fetchItems, valuesForItems } from "../lib/data";
 import { FINISH_LABEL, cardName, conditionLabel, eur, isoToDe, setTitle, stampLabel } from "../lib/labels";
 import { useApp } from "../lib/session";
@@ -19,7 +19,7 @@ export default function Bestand() {
   const [levels, setLevels] = useState<Record<string, string>>({});
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
-  const [priceFilter, setPriceFilter] = useState<"alle" | "ohne" | "hand">("alle");
+  const [priceFilter, setPriceFilter] = useState<"alle" | "ohne_zustand" | "ohne_kauf">("alle");
   const [binderFilter, setBinderFilter] = useState<string>("alle"); // alle | keiner | irgendeiner | <Binder-ID>
   const [binders, setBinders] = useState<Binder[]>([]);
   const [inBinders, setInBinders] = useState<Map<string, Set<string>>>(new Map()); // Sammlungseintrag -> Binder-IDs
@@ -65,8 +65,8 @@ export default function Bestand() {
     const out = items.filter((i) => {
       if (view === "owned" && priceFilter !== "alle") {
         const v = vals.get(i.id);
-        if (priceFilter === "ohne" && v) return false;
-        if (priceFilter === "hand" && v?.kind !== "eigen") return false;
+        if (priceFilter === "ohne_zustand" && v?.kind === "zustand") return false;
+        if (priceFilter === "ohne_kauf" && (i.purchase_price != null || i.self_pulled)) return false;
       }
       if (view === "owned" && binderFilter !== "alle") {
         const b = inBinders.get(i.id);
@@ -90,7 +90,8 @@ export default function Bestand() {
       return sort === "preis_auf" ? pa - pb : pb - pa;
     });
   }, [items, q, vals, view, priceFilter, sort, binderFilter, inBinders]);
-  const noPriceCount = useMemo(() => items.filter((i) => !vals.get(i.id)).length, [items, vals]);
+  const noPriceCount = useMemo(() => items.filter((i) => vals.get(i.id)?.kind !== "zustand").length, [items, vals]);
+  const noPurchaseCount = useMemo(() => items.filter((i) => i.purchase_price == null && !i.self_pulled).length, [items]);
 
   const noBinderCount = useMemo(() => items.filter((i) => !inBinders.get(i.id)?.size).length, [items, inBinders]);
 
@@ -116,25 +117,21 @@ export default function Bestand() {
         {view === "owned" && (
           <Row>
             <Chip label="Alle" on={priceFilter === "alle"} onPress={() => setPriceFilter("alle")} />
-            <Chip label={`Ohne Preis (${noPriceCount})`} on={priceFilter === "ohne"} onPress={() => setPriceFilter("ohne")} />
-            <Chip label="Preis von Hand" on={priceFilter === "hand"} onPress={() => setPriceFilter("hand")} />
+            <Chip label={`Ohne Zustandspreise (${noPriceCount})`} on={priceFilter === "ohne_zustand"} onPress={() => setPriceFilter("ohne_zustand")} />
+            <Chip label={`Ohne Kaufpreis (${noPurchaseCount})`} on={priceFilter === "ohne_kauf"} onPress={() => setPriceFilter("ohne_kauf")} />
           </Row>
         )}
-        {view === "owned" && (
+        {view === "owned" && binders.length > 0 && (
           <Row>
-            <Chip label="Binder: alle" on={binderFilter === "alle"} onPress={() => setBinderFilter("alle")} />
-            <Chip label={`In keinem Binder (${noBinderCount})`} on={binderFilter === "keiner"} onPress={() => setBinderFilter("keiner")} />
-            <Chip label="In einem Binder" on={binderFilter === "irgendeiner"} onPress={() => setBinderFilter("irgendeiner")} />
-            {binders.map((b) => <Chip key={b.id} label={b.name} on={binderFilter === b.id} onPress={() => setBinderFilter(b.id)} />)}
+            {binders.map((b) => <Chip key={b.id} label={b.name} on={binderFilter === b.id} onPress={() => setBinderFilter(binderFilter === b.id ? "alle" : b.id)} />)}
+            <Chip label={`In keinem Binder (${noBinderCount})`} on={binderFilter === "keiner"} onPress={() => setBinderFilter(binderFilter === "keiner" ? "alle" : "keiner")} />
           </Row>
         )}
-        <Row>
-          <Chip label="Sortierung: Standard" on={sort === "standard"} onPress={() => setSort("standard")} />
-          <Chip label="A–Z" on={sort === "az"} onPress={() => setSort("az")} />
-          <Chip label="Z–A" on={sort === "za"} onPress={() => setSort("za")} />
-          <Chip label="Preis ↑" on={sort === "preis_auf"} onPress={() => setSort("preis_auf")} />
-          <Chip label="Preis ↓" on={sort === "preis_ab"} onPress={() => setSort("preis_ab")} />
-        </Row>
+        <View style={{ flexDirection: "row", marginBottom: 8 }}>
+          <Dropdown label="Sortierung" value={sort} onChange={(v) => setSort(v as typeof sort)} options={[
+            { value: "standard", label: "Standard" }, { value: "az", label: "A–Z" }, { value: "za", label: "Z–A" },
+            { value: "preis_auf", label: "Preis aufsteigend" }, { value: "preis_ab", label: "Preis absteigend" }]} />
+        </View>
         <Field label="" value={q} onChangeText={setQ} placeholder="In meiner Sammlung suchen: Name, Nummer oder Set" />
         <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 4 }}>
           <Sub>{sum.cnt} Karten · {list.length} Einträge{view === "closed" ? " · Erlös" : ""}</Sub>
