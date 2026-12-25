@@ -1,0 +1,24 @@
+name: Android-APK bauen (preview)
+
+# Startet einen EAS-Build (Profil "preview", Android-APK) und wartet nicht auf das Ergebnis.
+# Den fertigen Installationslink findest du danach bei Expo unter Builds.
+# Läuft NUR per Knopfdruck. Benötigt die Repository-Secrets EXPO_TOKEN und SCAN_SERVER_TOKEN.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: APK-Build bei Expo starten
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_PUBLIC_SCAN_TOKEN: ${{ secrets.SCAN_SERVER_TOKEN }}
+        run: npx eas-cli@latest build --platform android --profile preview --non-interactive --no-wait
