@@ -223,7 +223,7 @@ export default function ItemScreen() {
           </Panel>
         ) : null}
         <AufklappBox>
-          <AufklappZeile title={isWish ? "Karte bearbeiten" : "Sammlungskarte bearbeiten"} sub="Version, Zustand, Anzahl, Herkunft, Kaufpreis, Notiz" open={openEdit} onPress={() => setOpenEdit((x) => !x)} />
+          <AufklappZeile title={isWish ? "Zustand und Kaufpreis eintragen" : "Eintrag bearbeiten"} sub="Version, Zustand, Anzahl, Herkunft, Kaufpreis, Notiz" open={openEdit} onPress={() => setOpenEdit((x) => !x)} />
           {openEdit && (
             <View style={{ padding: 16 }}>
               {isWish && <Sub>Diese Karte steht auf deiner Wunschliste. Mit „In Sammlung übernehmen“ wandert sie samt Zustand, Kaufpreis und Datum in deine Sammlung.</Sub>}
