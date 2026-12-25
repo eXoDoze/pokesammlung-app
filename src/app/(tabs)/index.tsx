@@ -6,7 +6,7 @@ import { AufklappBox, AufklappZeile } from "../../components/Aufklapp";
 import { CardTags } from "../../components/CardTags";
 import { Empty, H, Panel, Pill, Screen, Segmented, Stat, Sub, Thumb, Txt } from "../../components/ui";
 import { fetchItems, itemPriceChange, valueHistory, valuesForItems } from "../../lib/data";
-import { bereinigeName, cardName, cardTags, eur, pct } from "../../lib/labels";
+import { bereinigeName, cardName, cardTags, eur, isoToDe, pct } from "../../lib/labels";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
 import { useTheme } from "../../lib/theme";
@@ -83,6 +83,8 @@ export default function Start() {
   const [busy, setBusy] = useState(false);
   const [gv, setGv] = useState<GV[]>([]);
   const [offen, setOffen] = useState<"mover" | "markt" | "gewinn" | "verlust" | null>("mover");
+  const [sel, setSel] = useState<number | null>(null);
+  const [chartW, setChartW] = useState(0);
   const [hist, setHist] = useState<{ date: string; value: number }[]>([]);
 
   const load = useCallback(async () => {
@@ -125,6 +127,8 @@ export default function Start() {
 
   const lo = hist.length ? Math.min(...hist.map((h) => h.value)) : 0;
   const hi = hist.length ? Math.max(...hist.map((h) => h.value)) : 0;
+  const GAP = 3;
+  const barH = (v: number) => 10 + (hi === lo ? 28 : ((v - lo) / (hi - lo)) * 44);
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ padding: 16, maxWidth: 760, width: "100%", alignSelf: "center" }} refreshControl={<RefreshControl refreshing={busy} onRefresh={load} />}>
@@ -138,13 +142,29 @@ export default function Start() {
             </View>
             {hist.length >= 2 ? (
               <View>
-                <View style={{ flexDirection: "row", alignItems: "flex-end", height: 64, gap: 3 }}>
-                  {hist.map((h, k) => (
-                    <View key={h.date} style={{ flex: 1, borderRadius: 3, backgroundColor: k === hist.length - 1 ? t.accent : t.accent2 + "99",
-                      height: 10 + (hi === lo ? 28 : ((h.value - lo) / (hi - lo)) * 44) }} />
-                  ))}
+                <View style={{ height: 64, position: "relative" }} onLayout={(e) => setChartW(e.nativeEvent.layout.width)}>
+                  <View style={{ flexDirection: "row", alignItems: "flex-end", height: 64, gap: GAP }}>
+                    {hist.map((h, k) => (
+                      <Pressable key={h.date} onPressIn={() => setSel(k)} onPressOut={() => setSel(null)} style={{ flex: 1, height: 64, justifyContent: "flex-end" }}>
+                        <View style={{ borderRadius: 3, backgroundColor: sel === k || (sel == null && k === hist.length - 1) ? t.accent : t.accent2 + "99", height: barH(h.value) }} />
+                      </Pressable>
+                    ))}
+                  </View>
+                  {chartW > 0 && (() => {
+                    const w = (chartW - GAP * (hist.length - 1)) / hist.length;
+                    const pts = hist.map((h, k) => ({ x: k * (w + GAP) + w / 2, y: 64 - barH(h.value) }));
+                    return (
+                      <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: chartW, height: 64 }}>
+                        {pts.slice(1).map((pt, k) => {
+                          const q = pts[k], len = Math.hypot(pt.x - q.x, pt.y - q.y), ang = Math.atan2(pt.y - q.y, pt.x - q.x);
+                          return <View key={k} style={{ position: "absolute", left: (q.x + pt.x) / 2 - len / 2, top: (q.y + pt.y) / 2 - 1, width: len, height: 2, borderRadius: 1, backgroundColor: t.text + "cc", transform: [{ rotate: `${ang}rad` }] }} />;
+                        })}
+                        {pts.map((pt, k) => <View key={k} style={{ position: "absolute", left: pt.x - 3, top: pt.y - 3, width: 6, height: 6, borderRadius: 3, backgroundColor: t.text }} />)}
+                      </View>
+                    );
+                  })()}
                 </View>
-                <Sub style={{ marginTop: 6 }}>Marktwert, letzte {hist.length} Tage</Sub>
+                <Sub style={{ marginTop: 6 }}>{sel != null && hist[sel] ? `${isoToDe(hist[sel].date)}: ${eur(hist[sel].value)}` : `Marktwert, letzte ${hist.length} Tage (Balken gedrückt halten für den Wert)`}</Sub>
               </View>
             ) : (
               <Sub>Der Verlauf erscheint nach dem zweiten Tag mit Preisen.</Sub>
