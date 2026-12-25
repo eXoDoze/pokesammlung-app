@@ -1,0 +1,29 @@
+name: Paket hinzufügen (expo-image-picker)
+
+# Einmalig: installiert expo-image-picker in der zum Projekt passenden Version und
+# schreibt package.json und package-lock.json zurück nach main. Läuft NUR per Knopfdruck.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx expo install expo-image-picker
+      - name: Änderungen committen
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "expo-image-picker hinzugefügt" || echo "keine Änderung"
+          git push
