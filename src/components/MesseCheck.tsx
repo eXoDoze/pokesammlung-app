@@ -8,14 +8,16 @@ import { useTheme } from "../lib/theme";
 
 const LIVE_LANG: Record<string, string> = { japan: "ja", korea: "ko", china: "zh-cn", taiwan: "zh-tw" };
 
-type Props = { cardId: string; setId: string; region: string; wishVariantId?: string | null; wishCondition?: string | null };
+type Props = { cardId: string; setId: string; region: string; wishVariantId?: string | null; wishCondition?: string | null; onWishlist?: boolean; onAddWish?: (condition: string, variantId: string | null) => Promise<void> };
 
 // Messe-Check: Standpreis + Zustand eingeben, die App fragt Cardmarket live ab und sagt, ob der Preis gut ist
-export function MesseCheck({ cardId, setId, region, wishVariantId, wishCondition }: Props) {
+export function MesseCheck({ cardId, setId, region, wishVariantId, wishCondition, onWishlist, onAddWish }: Props) {
   const t = useTheme();
   const [cond, setCond] = useState(wishCondition && CONDITIONS.some((c) => c.code === wishCondition) ? wishCondition : "NM");
   const [price, setPrice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [wished, setWished] = useState(!!onWishlist);
+  const [wishBusy, setWishBusy] = useState(false);
   const [res, setRes] = useState<{ text: string; tone: "good" | "ok" | "bad" | "none" } | null>(null);
 
   const check = async () => {
@@ -56,6 +58,14 @@ export function MesseCheck({ cardId, setId, region, wishVariantId, wishCondition
       </View>
       <Btn title="Live bei Cardmarket prüfen" onPress={check} busy={busy} />
       {res && <Text style={{ color, marginTop: 8, fontSize: 13, fontWeight: "600" }}>{res.text}</Text>}
+      {onAddWish && (
+        <View style={{ marginTop: 8 }}>
+          {wished
+            ? <Text style={{ color: t.good, fontWeight: "700" }}>⭐ Steht auf deiner Wunschliste</Text>
+            : <Btn kind="ghost" busy={wishBusy} title={res?.tone === "bad" || res?.tone === "ok" ? "Zu teuer? Trotzdem auf die Wunschliste (für später)" : "Auf die Wunschliste setzen"}
+                onPress={async () => { setWishBusy(true); try { await onAddWish(cond, wishVariantId ?? null); setWished(true); } catch (e: any) { setRes({ tone: "none", text: `Wunschliste: ${e.message ?? e}` }); } setWishBusy(false); }} />}
+        </View>
+      )}
     </View>
   );
 }

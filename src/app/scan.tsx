@@ -7,7 +7,7 @@ import { FormValues, ItemForm } from "../components/ItemForm";
 import { MesseCheck } from "../components/MesseCheck";
 import type { Variant } from "../lib/data";
 import { Hit, OcrLine, Parsed, allowedRegions, exactName, nameMatchScore, parseOcr, scoreHit } from "../lib/ocrParser";
-import { cardName } from "../lib/labels";
+import { cardName, isFirstEd, isShadowless } from "../lib/labels";
 import { ImageHit, identifyByImage, lastScanError, mergeImageHits, warmUpScanServer } from "../lib/imageScan";
 import { useApp } from "../lib/session";
 import { supabase } from "../lib/supabase";
@@ -247,6 +247,18 @@ export default function Scan() {
     setBusy(false);
   };
 
+  const addWishFor = async (h: Hit, condition: string, variantId: string | null) => {
+    if (!active) throw new Error("Keine Sammlung aktiv");
+    const { data: vs } = await supabase.from("card_variants").select("id,finish,subtype,stamps").eq("card_id", h.id);
+    const v: any = (vs ?? []).find((x: any) => x.id === variantId) ?? (vs ?? [])[0];
+    const { error } = await supabase.from("collection_items").insert({
+      collection_id: active.id, card_id: h.id, status: "wishlist", quantity: 1, condition, language: REGION_LANG[h.region] ?? "de", is_graded: false,
+      variant_id: v?.id ?? null, finish: v?.finish ?? "non_holo", is_first_edition: v ? isFirstEd(v.subtype, v.stamps) : false, is_shadowless: v ? isShadowless(v.subtype) : false,
+    });
+    if (error) throw new Error(error.message);
+    setWish((m) => new Map(m).set(h.id, { cardId: h.id, name: cardName(h), variantId: v?.id ?? null, condition, direct: true }));
+  };
+
   // Nach dem Antippen von "Hinzufügen": Abfrage wie bei "Zur Sammlung hinzufügen" (Ausführung, Sprache, Zustand, Anzahl …)
   const [pick, setPick] = useState<{ hit: Hit; variants: Variant[] } | null>(null);
   const choose = async (h: Hit) => {
@@ -358,11 +370,9 @@ export default function Scan() {
                 <Text numberOfLines={1} style={{ color: t.sub, fontSize: 12 }}>{[h.number ? `#${h.number}` : null, h.rarity].filter(Boolean).join(" · ")}</Text>
               </View>
               <View style={{ gap: 6 }}>
-                {wish.has(h.id) && (
-                  <Pressable onPress={() => setCheckOpen(checkOpen === h.id ? null : h.id)} style={{ backgroundColor: t.good, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}>
-                    <Text style={{ color: "#000", fontWeight: "800", textAlign: "center" }}>⭐ Wunschliste</Text>
-                  </Pressable>
-                )}
+                <Pressable onPress={() => setCheckOpen(checkOpen === h.id ? null : h.id)} style={{ backgroundColor: wish.has(h.id) ? t.good : t.chip, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}>
+                  <Text style={{ color: wish.has(h.id) ? "#000" : t.text, fontWeight: "800", textAlign: "center" }}>{wish.has(h.id) ? "⭐ Messe-Check" : "💶 Messe-Check"}</Text>
+                </Pressable>
                 <Pressable onPress={() => choose(h)} style={{ backgroundColor: t.accent, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 }}>
                   <Text style={{ color: t.accentText, fontWeight: "700", textAlign: "center" }}>+ Hinzufügen</Text>
                 </Pressable>
@@ -371,12 +381,12 @@ export default function Scan() {
                 </Pressable>
               </View>
             </View>
-            {wish.has(h.id) && (
-              <View style={{ backgroundColor: t.card, borderColor: t.good, borderWidth: 1, borderRadius: 14, padding: 10, marginTop: -4, marginBottom: 10 }}>
-                <Text style={{ color: t.good, fontWeight: "800" }}>⭐ {wish.get(h.id)!.direct ? "Diese Karte steht auf deiner Wunschliste" : `Andere Version von „${wish.get(h.id)!.name}“ auf deiner Wunschliste`}</Text>
+            {(wish.has(h.id) || checkOpen === h.id) && (
+              <View style={{ backgroundColor: t.card, borderColor: wish.has(h.id) ? t.good : t.line, borderWidth: 1, borderRadius: 14, padding: 10, marginTop: -4, marginBottom: 10 }}>
+                {wish.has(h.id) && <Text style={{ color: t.good, fontWeight: "800" }}>⭐ {wish.get(h.id)!.direct ? "Diese Karte steht auf deiner Wunschliste" : `Andere Version von „${wish.get(h.id)!.name}“ auf deiner Wunschliste`}</Text>}
                 {checkOpen === h.id
-                  ? <MesseCheck cardId={h.id} setId={h.set_id} region={h.region} wishVariantId={wish.get(h.id)!.direct ? wish.get(h.id)!.variantId : null} wishCondition={wish.get(h.id)!.condition} />
-                  : <Sub>Tippe auf „⭐ Wunschliste“, um den Messepreis live zu prüfen.</Sub>}
+                  ? <MesseCheck cardId={h.id} setId={h.set_id} region={h.region} wishVariantId={wish.get(h.id)?.direct ? wish.get(h.id)!.variantId : null} wishCondition={wish.get(h.id)?.condition} onWishlist={wish.get(h.id)?.direct} onAddWish={(c, vid) => addWishFor(h, c, vid)} />
+                  : <Sub>Tippe auf „Messe-Check“, um den Messepreis live zu prüfen.</Sub>}
               </View>
             )}
             </View>
