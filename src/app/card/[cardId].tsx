@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, View } from "react-native";
 import { CardTags } from "../../components/CardTags";
+import { FehlerMelden } from "../../components/FehlerMelden";
 import { HoloFoil } from "../../components/HoloFoil";
 import { bildQuelle, CardImg, Btn, Chip, Field, Panel, Pill, Row, Screen, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, PriceRow, Variant, jaLinkProduct, latestCondPrices, latestPrices, ITEM_SELECT, Item, priceGuideFits, valuesForItems, Value } from "../../lib/data";
@@ -39,6 +40,7 @@ export default function CardScreen() {
   const [cond, setCond] = useState<CondPrice[]>([]);
   const [heroVid, setHeroVid] = useState<string | null>(null);
   const [openPrices, setOpenPrices] = useState(false);
+  const [openFehler, setOpenFehler] = useState(false);
   const [openLinks, setOpenLinks] = useState(false);
   const [openMine, setOpenMine] = useState(false);
   const [nameEdit, setNameEdit] = useState<string | null>(null); // Eingabe für den echten Versionsnamen (null = Eingabe zu)
@@ -301,6 +303,8 @@ export default function CardScreen() {
               </View>
             )}
             {versionCount > 0 && <Line title="Weitere Versionen" sub={`${versionCount} in anderer Sprache oder anderem Set`} onPress={() => router.push(`/card-versions?id=${encodeURIComponent(id)}` as any)} />}
+            <Line title="Fehler melden" sub="Preis, Version, Set, Bild, Sprache … falsch?" open={openFehler} onPress={() => setOpenFehler((x) => !x)} />
+            {openFehler && <FehlerMelden cardId={card.id} variantId={hv?.id ?? null} />}
           </View>
         </View>
       </ScrollView>
