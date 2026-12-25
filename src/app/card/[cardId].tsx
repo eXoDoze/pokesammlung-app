@@ -176,6 +176,7 @@ export default function CardScreen() {
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", marginTop: 4, paddingHorizontal: 12 }}>
             <Pressable onPress={() => router.push(`/set/${encodeURIComponent(card.set_id)}`)}><Pill label={`${setName} ›`} tone="accent" /></Pressable>
             {card.number ? <Pill label={`#${card.number}`} /> : null}
+            <Pill label={{ japan: "🇯🇵 Japanisch", korea: "🇰🇷 Koreanisch", china: "🇨🇳 Chinesisch (vereinfacht)", taiwan: "🇹🇼 Chinesisch (traditionell)" }[card.sets?.region ?? ""] ?? "🇪🇺 Europäisch (DE/EN)"} tone="good" />
             {card.level ? <Pill label={`Lv.${card.level}`} /> : null}
             {card.rarity && card.rarity !== "None" ? <Pill label={card.rarity} /> : null}
             <CardTags card={card} />
