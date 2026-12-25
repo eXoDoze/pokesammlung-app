@@ -41,8 +41,17 @@ export const eur = (v: number | null | undefined) =>
 export const pct = (v: number | null | undefined) =>
   v == null ? "–" : `${v > 0 ? "+" : ""}${v.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %`;
 
+// Anzeige-Name ohne Zusätze: " - 088/SM-P", "[Attacke | Variante]", "(Delta Species)", "(#18)" … Gespeichert (und durchsuchbar) bleibt der volle Name.
+export const bereinigeName = (n: string | null | undefined) => {
+  let x = String(n ?? "");
+  for (let i = 0; i < 4; i++) {
+    const y = x.replace(/\s*\[[^\]]*\]\s*$/, "").replace(/\s*\([^)]*\)\s*$/, "").replace(/\s+-\s+[A-Za-z0-9]+\/[A-Za-z0-9-]+\s*$/, "").trim();
+    if (y === x) break; x = y;
+  }
+  return x || String(n ?? "").trim();
+};
 export const cardName = (c: { name_de?: string | null; name_en?: string | null; name_ja?: string | null; name_ko?: string | null; name_zh?: string | null }) =>
-  c.name_de || c.name_en || c.name_ja || c.name_zh || c.name_ko || "?";
+  bereinigeName(c.name_de || c.name_en || c.name_ja || c.name_zh || c.name_ko) || "?";
 
 // Variante aus Bezeichnung (subtype / stamps) ableiten
 export const isFirstEd = (subtype?: string | null, stamps?: string[] | null) => /first|1st/i.test(subtype ?? "") || (stamps ?? []).some((s) => /first|1st/i.test(s));

@@ -1,4 +1,4 @@
-import { setNative, setTitle } from "../../lib/labels";
+import { bereinigeName, setNative, setTitle } from "../../lib/labels";
 import { Image } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -63,7 +63,7 @@ export default function Sets() {
           if (!per.has(sid)) per.set(sid, new Set());
           if (!per.get(sid)!.has(r.card_id)) {
             const c = r.cards;
-            const label = c.name_de ?? c.name_en ?? c.name_ja ?? c.name_zh ?? c.name_ko ?? "";
+            const label = bereinigeName(c.name_de ?? c.name_en ?? c.name_ja ?? c.name_zh ?? c.name_ko ?? "");
             if (!names.has(sid)) names.set(sid, []);
             names.get(sid)!.push({ id: r.card_id, label: `${label}${c.number ? ` #${c.number}` : ""}`, hay: [c.name_en, c.name_de, c.name_ja, c.name_ko, c.name_zh, c.number].filter(Boolean).join(" ").toLowerCase() });
           }

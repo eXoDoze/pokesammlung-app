@@ -6,7 +6,7 @@ import { CardTags } from "../../components/CardTags";
 import { HoloFoil } from "../../components/HoloFoil";
 import { bildQuelle, CardImg, Btn, Chip, Field, Panel, Pill, Row, Screen, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, PriceRow, Variant, jaLinkProduct, latestCondPrices, latestPrices, ITEM_SELECT, Item, priceGuideFits, valuesForItems, Value } from "../../lib/data";
-import { CONDITIONS, FINISH_LABEL, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, zeigtHoloGlanz, ebaySoldUrl, eur, isFirstEd, isShadowless, variantBadge, variantLabel, variantLabels, setTitle, stampLabel } from "../../lib/labels";
+import { CONDITIONS, FINISH_LABEL, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, zeigtHoloGlanz, bereinigeName, ebaySoldUrl, eur, isFirstEd, isShadowless, variantBadge, variantLabel, variantLabels, setTitle, stampLabel } from "../../lib/labels";
 import { useApp } from "../../lib/session";
 import { SUPABASE_URL } from "../../lib/config";
 import { supabase } from "../../lib/supabase";
@@ -171,7 +171,7 @@ export default function CardScreen() {
               </View>
             : <CardImg uri={null} width={250} height={350} radius={12} />}
           <Txt bold style={{ fontSize: 26, marginTop: 14 }}>{cardName(card)}</Txt>
-          {card.name_en && card.name_en !== cardName(card) ? <Sub>{card.name_en}</Sub> : null}
+          {card.name_en && bereinigeName(card.name_en) !== cardName(card) ? <Sub>{bereinigeName(card.name_en)}</Sub> : null}
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", marginTop: 4, paddingHorizontal: 12 }}>
             <Pressable onPress={() => router.push(`/set/${encodeURIComponent(card.set_id)}`)}><Pill label={`${setName} ›`} tone="accent" /></Pressable>
             {card.number ? <Pill label={`#${card.number}`} /> : null}

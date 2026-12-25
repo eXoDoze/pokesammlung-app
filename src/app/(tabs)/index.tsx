@@ -5,7 +5,7 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native"
 import { CardTags } from "../../components/CardTags";
 import { Empty, H, Panel, Pill, Screen, Segmented, Stat, Sub, Thumb, Txt } from "../../components/ui";
 import { fetchItems, valueHistory, valuesForItems } from "../../lib/data";
-import { cardTags, eur, pct } from "../../lib/labels";
+import { bereinigeName, cardTags, eur, pct } from "../../lib/labels";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
 import { useTheme } from "../../lib/theme";
@@ -23,7 +23,7 @@ function MoverList({ rows, own }: { rows: Mover[]; own?: boolean }) {
           style={{ flexDirection: "row", alignItems: "center", padding: 8, gap: 12, borderTopWidth: i ? 1 : 0, borderTopColor: t.line }}>
           <Thumb uri={r.image_url} w={40} />
           <View style={{ flex: 1 }}>
-            <Txt bold numberOfLines={1}>{r.name_en}</Txt>
+            <Txt bold numberOfLines={1}>{bereinigeName(r.name_en)}</Txt>
             {!own ? (
               <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
                 {/* "Holo" weglassen, wenn schon ein genauerer Typ (Full Art, SIR, Tag Team …) angezeigt wird */}
