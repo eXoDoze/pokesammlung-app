@@ -30,6 +30,9 @@ export default function ItemScreen() {
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveMsg, setLiveMsg] = useState("");
   const [openFehler, setOpenFehler] = useState(false);
+  const [openEdit, setOpenEdit] = useState(false);
+  const [openBinder, setOpenBinder] = useState(false);
+  const [openPreise, setOpenPreise] = useState(false);
   // Ersatzanzeige: günstigstes Angebot aus dem Cardmarket-Katalog (cm_liste). Wird nur angezeigt, nie in Summen gerechnet.
   const [katalog, setKatalog] = useState<{ price: number; at: string | null } | null>(null);
 
@@ -160,6 +163,17 @@ export default function ItemScreen() {
               <Stat label={`Nur Verkäufer aus Deutschland · ${conditionLabel(item.condition)}`} value={eur(deCond ? Number(deCond.price) : null)} />
             </View>
           )}
+          {!isWish && (() => {
+            const kosten = item.self_pulled || item.gifted ? 0 : item.purchase_price;
+            if (kosten == null) return null;
+            const gv = val ? (val.price - kosten) * item.quantity : null;
+            return (
+              <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+                <Stat label={item.self_pulled ? "Selbst gezogen" : item.gifted ? "Geschenkt" : "Gekauft für"} value={eur(kosten)} />
+                <Stat label="Gewinn / Verlust" value={gv == null ? "–" : `${gv >= 0 ? "+" : "−"}${eur(Math.abs(gv))}`} />
+              </View>
+            );
+          })()}
           {val?.kind === "ab" && !item.is_graded && !rev ? <Sub style={{ marginTop: 6 }}>Der Preis für „{conditionLabel(item.condition)}" wird beim nächsten Preis-Update ergänzt. Bis dahin gilt der günstigste Preis über alle Zustände.</Sub> : null}
           {(trend != null || low != null) && (
             <Sub style={{ marginTop: 8, fontSize: 12 }}>
@@ -168,9 +182,6 @@ export default function ItemScreen() {
           )}
           {!item.is_graded && <Btn title="Preis jetzt aktualisieren" onPress={refreshLive} busy={liveBusy} />}
           {liveMsg ? <Sub style={{ marginTop: 4 }}>{liveMsg}</Sub> : null}
-          {url && <Btn kind="ghost" title="Auf Cardmarket ansehen (alle Verkäufer)" onPress={() => Linking.openURL(url)} />}
-          {urlDe && <Btn kind="ghost" title="Auf Cardmarket ansehen (nur Deutschland)" onPress={() => Linking.openURL(urlDe)} />}
-          {urlPlain && !val && <Btn kind="ghost" title="Auf Cardmarket ansehen (ohne Filter)" onPress={() => Linking.openURL(urlPlain)} />}
         </Panel>
 
         {isClosed ? (
@@ -190,21 +201,47 @@ export default function ItemScreen() {
             <Btn title="Speichern" onPress={close} />
             <Btn kind="ghost" title="Abbrechen" onPress={() => setClosing(false)} />
           </Panel>
-        ) : isWish ? null : (
-          <Btn title="Verkauft / getauscht …" onPress={() => setClosing(true)} />
-        )}
-        {!isWish && !isClosed && <BinderZuweisen itemId={item.id} />}
-        <H>{isWish ? "Gekauft? Zustand und Kaufpreis eintragen" : "Eintrag bearbeiten"}</H>
-        {isWish && <Sub>Diese Karte steht auf deiner Wunschliste. Mit „In Sammlung übernehmen“ wandert sie samt Zustand, Kaufpreis und Datum in deine Sammlung.</Sub>}
-        <ItemForm variants={variants} region={item.cards.sets?.region ?? "international"} initial={{ ...item, variant_id: v?.id ?? null }} onSave={save} saveLabel={isWish ? "In Sammlung übernehmen" : "Speichern"} />
-        <View style={{ marginTop: 14, marginBottom: 14, borderRadius: 18, borderWidth: 1, borderColor: "#2a2a55", overflow: "hidden" }}>
-          <Pressable onPress={() => setOpenFehler((x) => !x)} style={{ padding: 16 }}>
-            <Txt bold>Fehler melden {openFehler ? "⌃" : "⌄"}</Txt>
-            <Sub>Preis, Version, Set, Bild, Sprache … falsch?</Sub>
+        ) : null}
+        <View style={{ marginTop: 14, borderRadius: 18, borderWidth: 1, borderColor: "#2a2a55", overflow: "hidden" }}>
+          <Pressable onPress={() => setOpenEdit((x) => !x)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 15, paddingHorizontal: 16, borderBottomColor: "#2a2a55", borderBottomWidth: 1 }}>
+            <View style={{ flex: 1 }}><Txt bold>isWish ? "Zustand und Kaufpreis eintragen" : "Eintrag bearbeiten"</Txt>{<Sub>Version, Zustand, Anzahl, Herkunft, Kaufpreis, Notiz</Sub>}</View>
+            <Txt style={{ fontSize: 18, color: "#8b6cf0" }}>{openEdit ? "⌃" : "⌄"}</Txt>
+          </Pressable>
+          {openEdit && (
+            <View style={{ padding: 16 }}>
+              {isWish && <Sub>Diese Karte steht auf deiner Wunschliste. Mit „In Sammlung übernehmen“ wandert sie samt Zustand, Kaufpreis und Datum in deine Sammlung.</Sub>}
+              <ItemForm variants={variants} region={item.cards.sets?.region ?? "international"} initial={{ ...item, variant_id: v?.id ?? null }} onSave={save} saveLabel={isWish ? "In Sammlung übernehmen" : "Speichern"} />
+            </View>
+          )}
+          {!isWish && !isClosed && (
+            <>
+          <Pressable onPress={() => setOpenBinder((x) => !x)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 15, paddingHorizontal: 16, borderBottomColor: "#2a2a55", borderBottomWidth: 1 }}>
+            <View style={{ flex: 1 }}><Txt bold>"Binder"</Txt>{null}</View>
+            <Txt style={{ fontSize: 18, color: "#8b6cf0" }}>{openBinder ? "⌃" : "⌄"}</Txt>
+          </Pressable>
+              {openBinder && <View style={{ padding: 16 }}><BinderZuweisen itemId={item.id} /></View>}
+            </>
+          )}
+          <Pressable onPress={() => setOpenPreise((x) => !x)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 15, paddingHorizontal: 16, borderBottomColor: "#2a2a55", borderBottomWidth: 1 }}>
+            <View style={{ flex: 1 }}><Txt bold>"Preise & Cardmarket"</Txt>{<Sub>Links zu Cardmarket</Sub>}</View>
+            <Txt style={{ fontSize: 18, color: "#8b6cf0" }}>{openPreise ? "⌃" : "⌄"}</Txt>
+          </Pressable>
+          {openPreise && (
+            <View style={{ padding: 16 }}>
+          {url && <Btn kind="ghost" title="Auf Cardmarket ansehen (alle Verkäufer)" onPress={() => Linking.openURL(url)} />}
+          {urlDe && <Btn kind="ghost" title="Auf Cardmarket ansehen (nur Deutschland)" onPress={() => Linking.openURL(urlDe)} />}
+          {urlPlain && !val && <Btn kind="ghost" title="Auf Cardmarket ansehen (ohne Filter)" onPress={() => Linking.openURL(urlPlain)} />}
+            </View>
+          )}
+          <Pressable onPress={() => setOpenFehler((x) => !x)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 15, paddingHorizontal: 16, borderBottomColor: "#2a2a55", borderBottomWidth: 1 }}>
+            <View style={{ flex: 1 }}><Txt bold>"Fehler melden"</Txt>{<Sub>Preis, Version, Set, Bild, Sprache … falsch?</Sub>}</View>
+            <Txt style={{ fontSize: 18, color: "#8b6cf0" }}>{openFehler ? "⌃" : "⌄"}</Txt>
           </Pressable>
           {openFehler && <FehlerMelden cardId={item.card_id} variantId={v?.id ?? null} itemId={item.id} />}
         </View>
-        <Btn kind="danger" title={isWish ? "Von der Wunschliste entfernen" : "Eintrag löschen"} onPress={remove} />
+        <View style={{ height: 14 }} />
+        {isWish || isClosed || closing ? null : <Btn title="Verkauft / getauscht …" onPress={() => setClosing(true)} />}
+        <Btn kind="ghost" title={isWish ? "Von der Wunschliste entfernen" : "Eintrag löschen"} onPress={remove} />
       </ScrollView>
     </Screen>
   );
