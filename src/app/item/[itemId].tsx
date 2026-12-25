@@ -143,6 +143,7 @@ export default function ItemScreen() {
         <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 2 }}>
           <Pressable onPress={() => router.push(`/set/${encodeURIComponent(item.cards.set_id)}`)}><Pill label={`${setTitle(item.cards.sets as any)} ›`} tone="accent" /></Pressable>
           {item.cards.number ? <Pill label={`#${item.cards.number}`} /> : null}
+          <Pill tone="good" label={{ de: "🇩🇪 Deutsch", en: "🇬🇧 Englisch", ja: "🇯🇵 Japanisch", ko: "🇰🇷 Koreanisch", fr: "🇫🇷 Französisch", es: "🇪🇸 Spanisch", it: "🇮🇹 Italienisch", pt: "🇵🇹 Portugiesisch", "zh-cn": "🇨🇳 Chinesisch (vereinfacht)", "zh-tw": "🇹🇼 Chinesisch (traditionell)" }[String(item.language).toLowerCase()] ?? String(item.language).toUpperCase()} />
           {rarity && rarity !== "None" ? <Pill label={rarity} /> : null}
           {item.self_pulled ? <Pill icon={BOOSTER_ICON} label="selbst gezogen" tone="good" /> : null}
           {item.gifted ? <Pill label="🎁 geschenkt" tone="good" /> : null}
