@@ -188,9 +188,9 @@ export default function Start() {
               <MoverList rows={market} tage={days} />
             </View>
           )}
-          <AufklappZeile title="Größter Gewinn zum Einkaufspreis" sub="Aktueller Wert minus Kaufpreis" open={offen === "gewinn"} onPress={() => setOffen(offen === "gewinn" ? null : "gewinn")} />
+          <AufklappZeile title="Top-Investments: Gewinner" sub="Größter Gewinn: aktueller Wert minus Kaufpreis" open={offen === "gewinn"} onPress={() => setOffen(offen === "gewinn" ? null : "gewinn")} />
           {offen === "gewinn" && <GewinnListe rows={[...gv].sort((a, b) => b.diff - a.diff).slice(0, 10)} />}
-          <AufklappZeile title="Größter Verlust zum Einkaufspreis" sub="Aktueller Wert minus Kaufpreis" open={offen === "verlust"} onPress={() => setOffen(offen === "verlust" ? null : "verlust")} last />
+          <AufklappZeile title="Top-Investments: Verlierer" sub="Größter Verlust: aktueller Wert minus Kaufpreis" open={offen === "verlust"} onPress={() => setOffen(offen === "verlust" ? null : "verlust")} last />
           {offen === "verlust" && <GewinnListe rows={[...gv].sort((a, b) => a.diff - b.diff).slice(0, 10)} />}
         </AufklappBox>
       </ScrollView>
