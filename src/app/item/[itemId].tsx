@@ -36,6 +36,8 @@ export default function ItemScreen() {
   const [preisEdit, setPreisEdit] = useState<string | null>(null);
   const [openBinder, setOpenBinder] = useState(false);
   const [openPreise, setOpenPreise] = useState(false);
+  const { collections } = useApp();
+  const [moving, setMoving] = useState(false);
   // Ersatzanzeige: günstigstes Angebot aus dem Cardmarket-Katalog (cm_liste). Wird nur angezeigt, nie in Summen gerechnet.
   const [katalog, setKatalog] = useState<{ price: number; at: string | null } | null>(null);
 
@@ -118,8 +120,6 @@ export default function ItemScreen() {
     if (error) { Alert.alert("Fehler", error.message); return; }
     router.back();
   };
-  const { collections } = useApp();
-  const [moving, setMoving] = useState(false);
   const otherCols = collections.filter((c) => c.id !== item.collection_id);
   const moveTo = (c: { id: string; name: string }) =>
     Alert.alert("Karte verschieben?", `${cardName(item.cards)} in die Sammlung „${c.name}“ verschieben? Aus Bindern der bisherigen Sammlung wird die Karte entfernt.`, [
