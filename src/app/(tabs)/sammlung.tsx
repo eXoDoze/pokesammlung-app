@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { Screen } from "../../components/ui";
+import { Chip, Row, Screen } from "../../components/ui";
 import { fetchItems, valuesForItems } from "../../lib/data";
 import { eur } from "../../lib/labels";
 import { useApp } from "../../lib/session";
@@ -12,7 +12,7 @@ import { useTheme } from "../../lib/theme";
 type Tile = { key: string; icon: keyof typeof Ionicons.glyphMap; title: string; sub: string; href?: string; soon?: boolean };
 
 export default function SammlungHub() {
-  const { active } = useApp();
+  const { active, collections, setActive } = useApp();
   const router = useRouter();
   const t = useTheme();
   const [stat, setStat] = useState({ cards: 0, value: 0, closed: 0, wish: 0, binders: 0 });
@@ -42,6 +42,11 @@ export default function SammlungHub() {
 
   return (
     <Screen>
+      {collections.length > 1 && (
+        <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+          <Row>{collections.map((c) => <Chip key={c.id} label={c.name} on={c.id === active?.id} onPress={() => setActive(c.id)} />)}</Row>
+        </View>
+      )}
       <ScrollView contentContainerStyle={{ padding: 16, flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
         {tiles.map((x) => (
           <Pressable key={x.key} disabled={x.soon} onPress={() => x.href && router.push(x.href as any)}

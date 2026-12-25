@@ -8,9 +8,10 @@ import { CardTags } from "../../components/CardTags";
 import { HoloFoil } from "../../components/HoloFoil";
 import { FehlerMelden } from "../../components/FehlerMelden";
 import { FormValues, ItemForm } from "../../components/ItemForm";
-import { bildQuelle, BOOSTER_ICON, Btn, CardImg, Field, H, Panel, Pill, Screen, Segmented, Stat, Sub, Txt } from "../../components/ui";
+import { bildQuelle, BOOSTER_ICON, Btn, CardImg, Chip, Field, H, Panel, Pill, Row, Screen, Segmented, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, ITEM_SELECT, Item, PriceRow, Value, findCond, latestCondPrices, latestPrices, priceGuideFits, valuesForItems, jaLinkProduct, pickVariant } from "../../lib/data";
 import { cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, zeigtHoloGlanz, bereinigeName, conditionLabel, deToIso, eur, isoToDe, setTitle, todayDe } from "../../lib/labels";
+import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
 import { hueFor } from "../../lib/theme";
 
@@ -117,6 +118,19 @@ export default function ItemScreen() {
     if (error) { Alert.alert("Fehler", error.message); return; }
     router.back();
   };
+  const { collections } = useApp();
+  const [moving, setMoving] = useState(false);
+  const otherCols = collections.filter((c) => c.id !== item.collection_id);
+  const moveTo = (c: { id: string; name: string }) =>
+    Alert.alert("Karte verschieben?", `${cardName(item.cards)} in die Sammlung „${c.name}“ verschieben? Aus Bindern der bisherigen Sammlung wird die Karte entfernt.`, [
+      { text: "Abbrechen", style: "cancel" },
+      { text: "Verschieben", onPress: async () => {
+        await supabase.from("binder_slots").delete().eq("item_id", item.id);
+        const { error } = await supabase.from("collection_items").update({ collection_id: c.id }).eq("id", item.id);
+        if (error) { Alert.alert("Fehler", error.message); return; }
+        router.back();
+      } },
+    ]);
   const isWish = item.status === "wishlist";
   const isClosed = item.status === "sold" || item.status === "traded";
   const remove = () =>
@@ -251,6 +265,13 @@ export default function ItemScreen() {
         </AufklappBox>
         <View style={{ height: 14 }} />
         {isWish || isClosed || closing ? null : <Btn title="Verkauft / getauscht …" onPress={() => setClosing(true)} />}
+        {otherCols.length > 0 && !closing && (moving
+          ? <Panel>
+              <H>In welche Sammlung verschieben?</H>
+              <Row>{otherCols.map((c) => <Chip key={c.id} label={c.name} onPress={() => moveTo(c)} />)}</Row>
+              <Btn kind="ghost" title="Abbrechen" onPress={() => setMoving(false)} />
+            </Panel>
+          : <Btn kind="ghost" title="In andere Sammlung verschieben …" onPress={() => setMoving(true)} />)}
         <Btn kind="danger" title={isWish ? "Von der Wunschliste entfernen" : "Eintrag löschen"} onPress={remove} />
       </ScrollView>
     </Screen>

@@ -1,7 +1,8 @@
 import * as Updates from "expo-updates";
 import React, { useEffect, useState } from "react";
-import { Alert, Platform, ScrollView } from "react-native";
+import { Alert, Platform, ScrollView, Share } from "react-native";
 import { getPageFlip, setPageFlip } from "../../lib/binder";
+import { buildCollectionCsv } from "../../lib/export";
 import { Btn, Chip, Field, H, Row, Screen, Sub, Txt } from "../../components/ui";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
@@ -21,6 +22,21 @@ export default function Mehr() {
       Alert.alert("Update geladen", "Die App startet jetzt neu.", [{ text: "OK", onPress: () => Updates.reloadAsync() }]);
     } catch (e: any) { setUpdInfo("Prüfung fehlgeschlagen: " + (e?.message ?? "unbekannt")); }
     finally { setUpdBusy(false); }
+  };
+
+  const [expBusy, setExpBusy] = useState(false);
+  const [expKind, setExpKind] = useState<"owned" | "wishlist" | "closed">("owned");
+  const exportCsv = async () => {
+    if (!active) return;
+    setExpBusy(true);
+    try {
+      const statuses = expKind === "owned" ? ["owned"] : expKind === "wishlist" ? ["wishlist"] : ["sold", "traded"];
+      const { csv, rows } = await buildCollectionCsv(active.id, statuses);
+      if (!rows) { Alert.alert("Export", "In dieser Auswahl gibt es keine Einträge."); return; }
+      // Als Text teilen: z. B. an Drive, Notizen, E-Mail oder Dateien-App senden und dort als .csv speichern
+      await Share.share({ title: `${active.name}.csv`, message: csv });
+    } catch (e: any) { Alert.alert("Export fehlgeschlagen", e?.message ?? "unbekannter Fehler"); }
+    finally { setExpBusy(false); }
   };
 
   const [flip, setFlip] = useState(true);
@@ -59,6 +75,10 @@ export default function Mehr() {
         <Sub>
           Der Wert einer Karte ist der günstigste Preis im gewählten Zustand (alle Verkäufer, Cardmarket); zusätzlich siehst du den günstigsten Preis von Verkäufern aus Deutschland. Fehlt der Zustandspreis, zeigt die App den Cardmarket-Durchschnitt (Ø 7 Tage; der Ab-Preis ist oft eine schlechte Karte in fremder Sprache), nur bei Karten aus gemischten Sprachprodukten bleibt der Wert leer. Ein selbst gesetzter Wert hat immer Vorrang. Zustandspreise werden wöchentlich (ab 25 €) bzw. monatlich aktualisiert.
         </Sub>
+        <H>Export</H>
+        <Sub>Exportiert die gewählte Sammlung „{active?.name ?? "–"}“ als CSV-Tabelle (Name, Sprache, Set, Nummer, Zustand, Menge, Marktwert, Cardmarket- und eBay-Link, Bild-URL, Einkaufspreis, Notiz u. a.), z. B. zum Einstellen bei Cardmarket oder eBay. Die Datei teilst du über das Android-Menü, etwa an Google Drive, E-Mail oder Notizen.</Sub>
+        <Row><Chip label="Sammlung" on={expKind === "owned"} onPress={() => setExpKind("owned")} /><Chip label="Wunschliste" on={expKind === "wishlist"} onPress={() => setExpKind("wishlist")} /><Chip label="Verkauft & getauscht" on={expKind === "closed"} onPress={() => setExpKind("closed")} /></Row>
+        <Btn title="Als CSV exportieren" kind="ghost" onPress={exportCsv} busy={expBusy} disabled={!active} />
         <H>Binder</H>
         <Sub>Beim Seitenwechsel im Binder (3×3 / 4×3) wie ein Buch umblättern.</Sub>
         <Row><Chip label="Umblätter-Animation: an" on={flip} onPress={() => { setFlip(true); setPageFlip(true); }} /><Chip label="aus" on={!flip} onPress={() => { setFlip(false); setPageFlip(false); }} /></Row>
