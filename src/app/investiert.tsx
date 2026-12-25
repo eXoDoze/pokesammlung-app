@@ -19,7 +19,7 @@ export default function InvestedScreen() {
     if (!active) return;
     (async () => {
       const all = await fetchItems(active.id, ["owned"]);
-      const list = all.filter((i) => i.purchase_price != null || i.self_pulled);
+      const list = all.filter((i) => i.purchase_price != null || i.self_pulled || i.gifted);
       setItems(list);
       setVals(list.length ? await valuesForItems(list) : new Map());
     })();
@@ -27,7 +27,7 @@ export default function InvestedScreen() {
 
   const rows = useMemo(() => {
     const r = (items ?? []).map((i) => {
-      const paid = i.self_pulled ? 0 : Number(i.purchase_price) * i.quantity;
+      const paid = i.self_pulled || i.gifted ? 0 : Number(i.purchase_price) * i.quantity;
       const v = vals.get(i.id);
       const now = v ? v.price * i.quantity : null;
       return { i, paid, now, diff: now != null ? now - paid : null };
@@ -58,7 +58,7 @@ export default function InvestedScreen() {
               <Stat label="Aktueller Wert" value={eur(nowSum)} />
               <Stat label="Gewinn/Verlust" value={eur(diffSum)} color={diffSum >= 0 ? t.good : t.bad} />
             </View>
-            <Sub style={{ marginTop: 8 }}>{rows.length} Einträge mit Kaufpreis oder selbst gezogen{priced.length < rows.length ? ` · ${rows.length - priced.length} ohne aktuellen Preis (nicht in Wert und Gewinn/Verlust)` : ""}.</Sub>
+            <Sub style={{ marginTop: 8 }}>{rows.length} Einträge mit Kaufpreis, selbst gezogen oder geschenkt{priced.length < rows.length ? ` · ${rows.length - priced.length} ohne aktuellen Preis (nicht in Wert und Gewinn/Verlust)` : ""}.</Sub>
             <View style={{ marginTop: 10 }}>
               <Segmented value={sort} onChange={setSort} options={[{ value: "paid", label: "Kaufpreis" }, { value: "diff_asc", label: "Verlust zuerst" }, { value: "diff_desc", label: "Gewinn zuerst" }]} />
             </View>
@@ -69,7 +69,7 @@ export default function InvestedScreen() {
                   <View style={{ flex: 1 }}>
                     <Txt bold numberOfLines={1}>{i.quantity > 1 ? `${i.quantity}× ` : ""}{cardName(i.cards)}</Txt>
                     <Sub numberOfLines={1}>{setTitle(i.cards.sets as any)}{i.cards.number ? ` · #${i.cards.number}` : ""} · {i.is_graded ? `${i.grading_company} ${i.grade}` : conditionLabel(i.condition)} · {i.language.toUpperCase()}</Sub>
-                    <Sub numberOfLines={1}>{i.self_pulled ? "Selbst gezogen · Kosten 0 €" : `Gekauft für ${eur(Number(i.purchase_price))}${i.quantity > 1 ? ` je Stück (${eur(paid)})` : ""}`}{i.purchased_at ? ` · ${isoToDe(i.purchased_at)}` : ""}</Sub>
+                    <Sub numberOfLines={1}>{i.self_pulled ? "Selbst gezogen · Kosten 0 €" : i.gifted ? "Geschenkt · Kosten 0 €" : `Gekauft für ${eur(Number(i.purchase_price))}${i.quantity > 1 ? ` je Stück (${eur(paid)})` : ""}`}{i.purchased_at ? ` · ${isoToDe(i.purchased_at)}` : ""}</Sub>
                   </View>
                   <View style={{ alignItems: "flex-end" }}>
                     <Txt bold>{now != null ? eur(now) : "–"}</Txt>

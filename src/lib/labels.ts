@@ -113,6 +113,13 @@ export function variantLabels<T extends { id: string; finish: string; subtype?: 
   return out;
 }
 
+// Holo-Glanz im Kartenbild: Reverse Holo immer, sonst nur wenn die Karte kein Illustration Rare / Art Rare ist (die haben keinen Holo-Effekt)
+export function zeigtHoloGlanz(finish: string | null | undefined, rarity: string | null | undefined) {
+  if (!/^(reverse_holo|holo|cosmos_holo|cracked_ice_holo)$/.test(finish ?? "")) return false;
+  if (finish !== "reverse_holo" && /(illustration|art) rare/i.test(rarity ?? "")) return false;
+  return true;
+}
+
 // Den Cardmarket-Filter "Reverse Holo" gibt es nur bei Karten, die auch eine normale Version haben.
 // Existiert eine Karte ausschließlich als Reverse Holo (z. B. manche Promos), setzt Cardmarket den Filter nicht
 // und ein erzwungenes isReverseHolo=Y zeigt dann fälschlich keine Angebote.

@@ -63,7 +63,7 @@ export default function Start() {
           count += i.quantity;
           if (i.purchase_price != null) invested += i.purchase_price * i.quantity;
           const v = vals.get(i.id);
-          if (v && (i.purchase_price != null || i.self_pulled)) pricedValue += v.price * i.quantity;
+          if (v && (i.purchase_price != null || i.self_pulled || i.gifted)) pricedValue += v.price * i.quantity;
           if (v) { value += v.price * i.quantity; if (v.kind === "zustand") ownPrice += 1; if (v.kind === "eigen") manual += 1; } else missing += 1;
         }
         setSum({ count, invested, pricedValue, value, missing, own: ownPrice, manual });

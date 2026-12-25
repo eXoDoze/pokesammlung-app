@@ -9,7 +9,7 @@ export type FormValues = {
   stamp: string | null; language: string; condition: string; is_graded: boolean;
   grading_company: string | null; grade: number | null; quantity: number;
   purchase_price: number | null; purchased_at: string | null; notes: string | null;
-  manual_value: number | null; prefer_manual?: boolean; self_pulled?: boolean;
+  manual_value: number | null; prefer_manual?: boolean; self_pulled?: boolean; gifted?: boolean;
 };
 
 const num = (s: string) => { const n = Number(s.replace(",", ".")); return s.trim() === "" || !Number.isFinite(n) ? null : n; };
@@ -36,7 +36,8 @@ export function ItemForm({ variants, initial, onSave, saveLabel, lockVariant, de
   const [otherCompany, setOtherCompany] = useState(initial?.grading_company && !knownGrader(initial.grading_company) ? initial.grading_company : "");
   const [grade, setGrade] = useState(initial?.grade != null ? String(initial.grade) : "10");
   const [qty, setQty] = useState(String(initial?.quantity ?? 1));
-  const [pulled, setPulled] = useState(initial?.self_pulled ?? false);
+  const [herkunft, setHerkunft] = useState<"gekauft" | "gezogen" | "geschenkt">(initial?.self_pulled ? "gezogen" : initial?.gifted ? "geschenkt" : "gekauft");
+  const pulled = herkunft !== "gekauft";
   const [price, setPrice] = useState(initial?.purchase_price != null ? String(initial.purchase_price) : "");
   const [manual, setManual] = useState(initial?.manual_value != null ? String(initial.manual_value) : "");
   const [date, setDate] = useState(isoToDe(initial?.purchased_at));
@@ -65,7 +66,7 @@ export function ItemForm({ variants, initial, onSave, saveLabel, lockVariant, de
         stamp: stamp.trim() || null,
         language: lang, condition: graded ? "MT" : cond, is_graded: graded,
         grading_company: graded ? (company === "Andere" ? otherCompany.trim() : company) : null, grade: graded ? g : null,
-        quantity: q, self_pulled: pulled, purchase_price: pulled ? null : num(price), purchased_at: dateIso, notes: notes.trim() || null, manual_value: num(manual), prefer_manual: num(manual) != null,
+        quantity: q, self_pulled: herkunft === "gezogen", gifted: herkunft === "geschenkt", purchase_price: pulled ? null : num(price), purchased_at: dateIso, notes: notes.trim() || null, manual_value: num(manual), prefer_manual: num(manual) != null,
       });
     } catch (e: any) { setErr(e.message ?? "Fehler beim Speichern"); }
     setBusy(false);
@@ -121,12 +122,13 @@ export function ItemForm({ variants, initial, onSave, saveLabel, lockVariant, de
       <Field label="Anzahl" value={qty} onChangeText={setQty} keyboardType="number-pad" />
       <Sub>Herkunft</Sub>
       <Row>
-        <Chip label="Gekauft / getauscht" on={!pulled} onPress={() => setPulled(false)} />
-        <Chip icon={BOOSTER_ICON} label="Selbst gezogen" on={pulled} onPress={() => setPulled(true)} />
+        <Chip label="Gekauft / getauscht" on={herkunft === "gekauft"} onPress={() => setHerkunft("gekauft")} />
+        <Chip icon={BOOSTER_ICON} label="Selbst gezogen" on={herkunft === "gezogen"} onPress={() => setHerkunft("gezogen")} />
+        <Chip label="🎁 Geschenkt" on={herkunft === "geschenkt"} onPress={() => setHerkunft("geschenkt")} />
       </Row>
       {!pulled && <Field label="Kaufpreis pro Stück (€)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="optional" />}
       <Field label="Eigener Wert pro Stück (€)" value={manual} onChangeText={setManual} keyboardType="decimal-pad" placeholder="optional – hat immer Vorrang vor Cardmarket" />
-      <Field label={pulled ? "Gezogen am (TT.MM.JJJJ)" : "Kaufdatum (TT.MM.JJJJ)"} value={date} onChangeText={setDate} placeholder="optional" />
+      <Field label={herkunft === "gezogen" ? "Gezogen am (TT.MM.JJJJ)" : herkunft === "geschenkt" ? "Geschenkt am (TT.MM.JJJJ)" : "Kaufdatum (TT.MM.JJJJ)"} value={date} onChangeText={setDate} placeholder="optional" />
       <Field label="Notiz" value={notes} onChangeText={setNotes} placeholder="optional" />
       {!!err && <Sub style={{ color: "#b91c1c", marginBottom: 8 }}>{err}</Sub>}
       <Btn title={saveLabel} onPress={submit} busy={busy} />

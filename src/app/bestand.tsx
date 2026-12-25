@@ -66,7 +66,7 @@ export default function Bestand() {
       if (view === "owned" && priceFilter !== "alle") {
         const v = vals.get(i.id);
         if (priceFilter === "ohne_zustand" && v?.kind === "zustand") return false;
-        if (priceFilter === "ohne_kauf" && (i.purchase_price != null || i.self_pulled)) return false;
+        if (priceFilter === "ohne_kauf" && (i.purchase_price != null || i.self_pulled || i.gifted)) return false;
       }
       if (view === "owned" && binderFilter !== "alle") {
         const b = inBinders.get(i.id);
@@ -91,7 +91,7 @@ export default function Bestand() {
     });
   }, [items, q, vals, view, priceFilter, sort, binderFilter, inBinders]);
   const noPriceCount = useMemo(() => items.filter((i) => vals.get(i.id)?.kind !== "zustand").length, [items, vals]);
-  const noPurchaseCount = useMemo(() => items.filter((i) => i.purchase_price == null && !i.self_pulled).length, [items]);
+  const noPurchaseCount = useMemo(() => items.filter((i) => i.purchase_price == null && !i.self_pulled && !i.gifted).length, [items]);
 
   const noBinderCount = useMemo(() => items.filter((i) => !inBinders.get(i.id)?.size).length, [items, inBinders]);
 
@@ -145,7 +145,7 @@ export default function Bestand() {
         ListEmptyComponent={<Empty text={view === "closed" ? "Noch nichts verkauft oder getauscht." : "Noch nichts in der Sammlung. Suche ein Pokémon oder öffne ein Set."} />}
         renderItem={({ item: i }) => {
           const v = vals.get(i.id);
-          const profit = v && i.self_pulled ? v.price * i.quantity : v && i.purchase_price != null ? (v.price - i.purchase_price) * i.quantity : null;
+          const profit = v && (i.self_pulled || i.gifted) ? v.price * i.quantity : v && i.purchase_price != null ? (v.price - i.purchase_price) * i.quantity : null;
           const setName = setTitle(i.cards.sets as any);
           if (layout === "raster") {
             return (
@@ -179,6 +179,7 @@ export default function Bestand() {
                     <Pill label={i.language.toUpperCase()} />
                     {levels[i.card_id] ? <Pill label={`Lv.${levels[i.card_id]}`} /> : null}
                     {i.self_pulled ? <Pill icon={BOOSTER_ICON} label="selbst gezogen" tone="good" /> : null}
+                    {i.gifted ? <Pill label="🎁 geschenkt" tone="good" /> : null}
                     {i.is_first_edition ? <Pill label="1st Edition" tone="accent" /> : null}
                     {i.is_shadowless ? <Pill label="Shadowless" /> : null}
                     {view === "owned" && binders.length > 0 && !inBinders.get(i.id)?.size ? <Pill label="in keinem Binder" /> : null}
