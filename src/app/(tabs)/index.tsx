@@ -82,7 +82,7 @@ export default function Start() {
   const [own, setOwn] = useState<Mover[]>([]);
   const [busy, setBusy] = useState(false);
   const [gv, setGv] = useState<GV[]>([]);
-  const [offen, setOffen] = useState<"mover" | "gewinn" | "verlust" | null>("mover");
+  const [offen, setOffen] = useState<"mover" | "markt" | "gewinn" | "verlust" | null>("mover");
   const [hist, setHist] = useState<{ date: string; value: number }[]>([]);
 
   const load = useCallback(async () => {
@@ -179,12 +179,15 @@ export default function Start() {
           <Segmented value={String(days)} onChange={(v) => setDays(Number(v))} options={[{ value: "7", label: "7 Tage" }, { value: "30", label: "30 Tage" }]} />
         </View>
         <AufklappBox>
-          <AufklappZeile title="Top-Mover" sub={`Preisänderung der letzten ${days} Tage`} open={offen === "mover"} onPress={() => setOffen(offen === "mover" ? null : "mover")} />
+          <AufklappZeile title="Top-Mover: Meine Sammlung" sub={`Preisänderung der letzten ${days} Tage`} open={offen === "mover"} onPress={() => setOffen(offen === "mover" ? null : "mover")} />
           {offen === "mover" && (
             <View style={{ padding: 10 }}>
-              <H>Meine Sammlung</H>
               <MoverList rows={own} own collectionId={active?.id} />
-              <H>Gesamtmarkt</H>
+            </View>
+          )}
+          <AufklappZeile title="Top-Mover: Gesamtmarkt" sub={`Preisänderung der letzten ${days} Tage`} open={offen === "markt"} onPress={() => setOffen(offen === "markt" ? null : "markt")} />
+          {offen === "markt" && (
+            <View style={{ padding: 10 }}>
               <Sub style={{ marginBottom: 8 }}>Veränderung des Cardmarket-Durchschnittspreises (Ø 7 bzw. 30 Tage, wie auf der Kartenseite), alle Zustände gemischt, Karten ab 5 €.</Sub>
               <MoverList rows={market} tage={days} />
             </View>
