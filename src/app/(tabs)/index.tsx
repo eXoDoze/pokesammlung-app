@@ -12,7 +12,7 @@ import { useTheme } from "../../lib/theme";
 
 type Mover = { kind: string; card_id: string; name_en: string | null; image_url: string | null; price_then: number; price_now: number; change_pct: number; aus_verlauf?: boolean; variant_label?: string | null; rarity?: string | null; price_trend?: number | null; condition?: string; is_graded?: boolean; grading_company?: string; grade?: number; then_at?: string; now_at?: string };
 
-function MoverList({ rows, own, collectionId }: { rows: Mover[]; own?: boolean; collectionId?: string }) {
+function MoverList({ rows, own, collectionId, tage = 7 }: { rows: Mover[]; own?: boolean; collectionId?: string; tage?: number }) {
   const t = useTheme();
   const router = useRouter();
   // Meine Sammlung: direkt in die Sammlungskarte springen, Gesamtmarkt: allgemeine Kartenseite
@@ -42,8 +42,8 @@ function MoverList({ rows, own, collectionId }: { rows: Mover[]; own?: boolean; 
                 <CardTags card={{ name_en: r.name_en, rarity: r.rarity }} />
               </View>
             ) : null}
-            <Sub>{own && r.condition ? `${r.is_graded ? `${r.grading_company} ${r.grade}` : r.condition} · ` : ""}{eur(r.price_then)} → {eur(r.price_now)}</Sub>
-            {!own && r.price_trend != null ? <Sub>Preis-Trend aktuell: {eur(r.price_trend)}</Sub> : null}
+            <Sub>{own && r.condition ? `${r.is_graded ? `${r.grading_company} ${r.grade}` : r.condition} · ` : ""}{!own ? (r.aus_verlauf === false ? "Ø 30 → Ø 7 Tage: " : `Ø ${tage} Tage: `) : ""}{eur(r.price_then)} → {eur(r.price_now)}</Sub>
+            {!own && r.price_trend != null ? <Sub>Ab-Preis aktuell: {eur(r.price_trend)}</Sub> : null}
           </View>
           <Pill label={pct(r.change_pct)} tone={r.change_pct >= 0 ? "good" : "bad"} />
         </Pressable>
@@ -152,8 +152,8 @@ export default function Start() {
         <H>Top-Mover: meine Sammlung</H>
         <MoverList rows={own} own collectionId={active?.id} />
         <H>Top-Mover: Gesamtmarkt</H>
-        <Sub style={{ marginBottom: 8 }}>Cardmarket-Durchschnitt (7 bzw. 30 Tage, alle Zustände gemischt), Karten ab 5 €.</Sub>
-        <MoverList rows={market} />
+        <Sub style={{ marginBottom: 8 }}>Veränderung des Cardmarket-Durchschnittspreises (Ø 7 bzw. 30 Tage, wie auf der Kartenseite), alle Zustände gemischt, Karten ab 5 €. „Ab-Preis“ ist das günstigste Angebot jetzt.</Sub>
+        <MoverList rows={market} tage={days} />
       </ScrollView>
     </Screen>
   );
