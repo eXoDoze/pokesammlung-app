@@ -96,13 +96,20 @@ export default function Bestand() {
   const noBinderCount = useMemo(() => items.filter((i) => !inBinders.get(i.id)?.size).length, [items, inBinders]);
 
   const sum = useMemo(() => {
-    let cnt = 0, value = 0;
+    let cnt = 0, value = 0, gain = 0, gainN = 0;
     for (const i of list) {
       cnt += i.quantity;
-      if (view === "closed") { if (i.sold_price != null) value += i.sold_price * i.quantity; continue; }
+      if (view === "closed") {
+        if (i.sold_price != null) {
+          value += i.sold_price * i.quantity;
+          const c = i.self_pulled || i.gifted ? 0 : i.purchase_price;
+          if (i.status === "sold" && c != null) { gain += (i.sold_price - c) * i.quantity; gainN += i.quantity; }
+        }
+        continue;
+      }
       const v = vals.get(i.id); if (v) value += v.price * i.quantity;
     }
-    return { cnt, value };
+    return { cnt, value, gain, gainN };
   }, [list, vals, view]);
 
   return (
@@ -137,6 +144,12 @@ export default function Bestand() {
           <Sub>{sum.cnt} Karten · {list.length} Einträge{view === "closed" ? " · Erlös" : ""}</Sub>
           <Text style={{ color: t.text, fontWeight: "800", fontSize: 13 }}>{eur(sum.value)}</Text>
         </View>
+        {view === "closed" && sum.gainN > 0 && (
+          <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 4 }}>
+            <Sub>Gewinn/Verlust ({sum.gainN} Karten mit bekanntem Einkaufspreis)</Sub>
+            <Text style={{ color: sum.gain >= 0 ? t.good : t.bad, fontWeight: "800", fontSize: 13 }}>{sum.gain >= 0 ? "+" : ""}{eur(sum.gain)}</Text>
+          </View>
+        )}
       </View>
       <FlatList data={list} keyExtractor={(i) => i.id} key={layout} numColumns={layout === "raster" ? GCOLS : 1}
         columnWrapperStyle={layout === "raster" ? { gap: GGAP, marginBottom: GGAP } : undefined}
@@ -145,7 +158,10 @@ export default function Bestand() {
         ListEmptyComponent={<Empty text={view === "closed" ? "Noch nichts verkauft oder getauscht." : "Noch nichts in der Sammlung. Suche ein Pokémon oder öffne ein Set."} />}
         renderItem={({ item: i }) => {
           const v = vals.get(i.id);
-          const profit = v && (i.self_pulled || i.gifted) ? v.price * i.quantity : v && i.purchase_price != null ? (v.price - i.purchase_price) * i.quantity : null;
+          const cost = i.self_pulled || i.gifted ? 0 : i.purchase_price;
+          const profit = i.status === "sold" || i.status === "traded"
+            ? (i.status === "sold" && i.sold_price != null && cost != null ? (i.sold_price - cost) * i.quantity : null)
+            : v && (i.self_pulled || i.gifted) ? v.price * i.quantity : v && i.purchase_price != null ? (v.price - i.purchase_price) * i.quantity : null;
           const setName = setTitle(i.cards.sets as any);
           if (layout === "raster") {
             return (

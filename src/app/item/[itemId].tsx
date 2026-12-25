@@ -225,6 +225,10 @@ export default function ItemScreen() {
             <Pill label={item.status === "sold" ? "Verkauft" : "Getauscht"} tone={item.status === "sold" ? "good" : "accent"} />
             <Sub>{isoToDe(item.closed_at)}{item.sold_price != null ? ` · ${item.sold_price.toFixed(2).replace(".", ",")} € pro Karte` : ""}</Sub>
             {item.closed_note ? <Sub>{item.closed_note}</Sub> : null}
+            {item.status === "sold" && item.sold_price != null && (item.self_pulled || item.gifted || item.purchase_price != null) ? (() => {
+              const g = (item.sold_price - (item.self_pulled || item.gifted ? 0 : (item.purchase_price ?? 0))) * item.quantity;
+              return <Sub>{g >= 0 ? "Gewinn" : "Verlust"}: {g >= 0 ? "+" : ""}{eur(g)} (Erlös minus Einkaufspreis)</Sub>;
+            })() : null}
             <Btn kind="ghost" title="Zurück in den Bestand" onPress={reopen} />
           </Panel>
         ) : closing ? (
