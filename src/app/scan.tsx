@@ -1,4 +1,5 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
+import * as ImagePicker from "expo-image-picker";
 import { Stack, useNavigation, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, Platform, Pressable, ScrollView, Text, View } from "react-native";
@@ -182,17 +183,15 @@ export default function Scan() {
     setCands(mergeImageHits(found, imgs));
   };
 
-  const snap = async () => {
-    if (!cam.current || busy) return;
+  const scanUri = async (uri: string) => {
     setBusy(true); setMsg("");
     try {
-      const pic = await cam.current.takePictureAsync({ quality: 0.9, shutterSound: false });
       // Texterkennung und Bilderkennung (Bildserver) starten gleichzeitig; das Textergebnis erscheint sofort,
       // die Bild-Treffer werden danach eingearbeitet, sobald der Server geantwortet hat
       const id = ++scanId.current;
-      const imgsP = identifyByImage(pic.uri);
+      const imgsP = identifyByImage(uri);
       setImgBusy(true);
-      await evaluate(await readText(pic.uri, mode));
+      await evaluate(await readText(uri, mode));
       setBusy(false);
       const imgs = await imgsP;
       if (id === scanId.current) {
@@ -201,9 +200,27 @@ export default function Scan() {
         setServerMsg(lastScanError ? `Fehler: ${lastScanError}` : `ok (${imgs.length} Bild-Treffer)`);
       }
       return;
-    } catch (e: any) { setMsg(e?.message ?? "Foto fehlgeschlagen"); }
+    } catch (e: any) { setMsg(e?.message ?? "Erkennung fehlgeschlagen"); }
     setImgBusy(false);
     setBusy(false);
+  };
+
+  const snap = async () => {
+    if (!cam.current || busy) return;
+    try {
+      const pic = await cam.current.takePictureAsync({ quality: 0.9, shutterSound: false });
+      await scanUri(pic.uri);
+    } catch (e: any) { setMsg(e?.message ?? "Foto fehlgeschlagen"); setBusy(false); }
+  };
+
+  // Bestehendes Foto oder Screenshot aus der Galerie auswählen und genauso erkennen wie ein Kamerafoto
+  const pickFromGallery = async () => {
+    if (busy) return;
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.9, allowsEditing: false });
+      if (res.canceled || !res.assets?.[0]?.uri) return;
+      await scanUri(res.assets[0].uri);
+    } catch (e: any) { setMsg(e?.message ?? "Bild konnte nicht geladen werden"); setBusy(false); }
   };
 
   const manualSearch = async () => {
@@ -333,6 +350,7 @@ export default function Scan() {
             {!!msg && <Text style={{ color: t.sub, fontSize: 12, textAlign: "center" }}>{msg}</Text>}
             <Text style={{ color: t.sub, fontSize: 11, textAlign: "center" }}>Bildserver: {serverMsg}</Text>
             <Btn title={busy ? "Erkenne …" : "Karte fotografieren"} onPress={snap} busy={busy} />
+            <Btn kind="ghost" title="🖼️ Bild aus Galerie wählen" onPress={pickFromGallery} />
           </View>
         </View>
       )}

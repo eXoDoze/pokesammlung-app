@@ -2,7 +2,7 @@
   "expo": {
     "name": "PokeKartenDex",
     "slug": "pokekartendex",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "pokekartendex",
@@ -36,6 +36,12 @@
       ],
       "expo-image",
       "expo-status-bar",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PokéKartenDex braucht Zugriff auf deine Fotos, um Karten aus Bildern oder Screenshots zu erkennen."
+        }
+      ],
       [
         "expo-camera",
         {
