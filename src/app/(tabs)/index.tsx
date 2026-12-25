@@ -5,7 +5,7 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native"
 import { AufklappBox, AufklappZeile } from "../../components/Aufklapp";
 import { CardTags } from "../../components/CardTags";
 import { Empty, H, Panel, Pill, Screen, Segmented, Stat, Sub, Thumb, Txt } from "../../components/ui";
-import { fetchItems, valueHistory, valuesForItems } from "../../lib/data";
+import { fetchItems, itemPriceChange, valueHistory, valuesForItems } from "../../lib/data";
 import { bereinigeName, cardName, cardTags, eur, pct } from "../../lib/labels";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
@@ -52,11 +52,11 @@ function MoverList({ rows, own, collectionId, tage = 7 }: { rows: Mover[]; own?:
   );
 }
 
-type GV = { id: string; name: string; image_url: string | null; paid: number; now: number; diff: number };
+type GV = { id: string; name: string; image_url: string | null; paid: number; then: number; now: number; change: number };
 function GewinnListe({ rows }: { rows: GV[] }) {
   const t = useTheme();
   const router = useRouter();
-  if (!rows.length) return <Sub style={{ padding: 16 }}>Noch keine Karten mit Kaufpreis und aktuellem Preis.</Sub>;
+  if (!rows.length) return <Sub style={{ padding: 16 }}>Noch keine Karten mit Kaufpreis und Preisverlauf im gewählten Zeitraum.</Sub>;
   return (
     <View style={{ paddingHorizontal: 10, paddingBottom: 6 }}>
       {rows.map((r, i) => (
@@ -65,9 +65,9 @@ function GewinnListe({ rows }: { rows: GV[] }) {
           <Thumb uri={r.image_url} w={40} />
           <View style={{ flex: 1 }}>
             <Txt bold numberOfLines={1}>{r.name}</Txt>
-            <Sub>Gekauft {eur(r.paid)} → jetzt {eur(r.now)}</Sub>
+            <Sub>Gewinn/Verlust: {eur(r.then - r.paid)} → {eur(r.now - r.paid)}</Sub>
           </View>
-          <Pill label={`${r.diff >= 0 ? "+" : ""}${eur(r.diff)}`} tone={r.diff >= 0 ? "good" : "bad"} />
+          <Pill label={`${r.change >= 0 ? "+" : ""}${eur(r.change)}`} tone={r.change >= 0 ? "good" : "bad"} />
         </Pressable>
       ))}
     </View>
@@ -99,10 +99,11 @@ export default function Start() {
           if (v && (i.purchase_price != null || i.self_pulled || i.gifted)) pricedValue += v.price * i.quantity;
           if (v) { value += v.price * i.quantity; if (v.kind === "zustand") ownPrice += 1; if (v.kind === "eigen") manual += 1; } else missing += 1;
         }
-        setGv(items.filter((i) => i.purchase_price != null && vals.get(i.id)).map((i) => {
-          const paid = Number(i.purchase_price) * i.quantity, now = vals.get(i.id)!.price * i.quantity;
-          return { id: i.id, name: `${i.quantity > 1 ? `${i.quantity}× ` : ""}${cardName(i.cards)}`, image_url: i.cards.image_url, paid, now, diff: now - paid };
-        }));
+        const ch = await itemPriceChange(items.filter((i) => i.purchase_price != null), days);
+        setGv(items.filter((i) => ch.has(i.id)).map((i) => {
+          const c = ch.get(i.id)!;
+          return { id: i.id, name: `${i.quantity > 1 ? `${i.quantity}× ` : ""}${cardName(i.cards)}`, image_url: i.cards.image_url, paid: Number(i.purchase_price) * i.quantity, then: c.then, now: c.now, change: c.now - c.then };
+        }).filter((r) => Math.abs(r.change) >= 0.005));
         setSum({ count, invested, pricedValue, value, missing, own: ownPrice, manual });
         setHist(await valueHistory(items, 30));
         const o = await supabase.rpc("collection_movers", { p_collection: active.id, p_days: days, p_limit: 5 });
@@ -188,10 +189,10 @@ export default function Start() {
               <MoverList rows={market} tage={days} />
             </View>
           )}
-          <AufklappZeile title="Top-Investments: Gewinner" sub="Größter Gewinn: aktueller Wert minus Kaufpreis" open={offen === "gewinn"} onPress={() => setOffen(offen === "gewinn" ? null : "gewinn")} />
-          {offen === "gewinn" && <GewinnListe rows={[...gv].sort((a, b) => b.diff - a.diff).slice(0, 10)} />}
-          <AufklappZeile title="Top-Investments: Verlierer" sub="Größter Verlust: aktueller Wert minus Kaufpreis" open={offen === "verlust"} onPress={() => setOffen(offen === "verlust" ? null : "verlust")} last />
-          {offen === "verlust" && <GewinnListe rows={[...gv].sort((a, b) => a.diff - b.diff).slice(0, 10)} />}
+          <AufklappZeile title="Top-Investments: Gewinner" sub={`Größter Gewinnzuwachs zum Kaufpreis, letzte ${days} Tage`} open={offen === "gewinn"} onPress={() => setOffen(offen === "gewinn" ? null : "gewinn")} />
+          {offen === "gewinn" && <GewinnListe rows={[...gv].sort((a, b) => b.change - a.change).slice(0, 10)} />}
+          <AufklappZeile title="Top-Investments: Verlierer" sub={`Größter Verlustzuwachs zum Kaufpreis, letzte ${days} Tage`} open={offen === "verlust"} onPress={() => setOffen(offen === "verlust" ? null : "verlust")} last />
+          {offen === "verlust" && <GewinnListe rows={[...gv].sort((a, b) => a.change - b.change).slice(0, 10)} />}
         </AufklappBox>
       </ScrollView>
     </Screen>

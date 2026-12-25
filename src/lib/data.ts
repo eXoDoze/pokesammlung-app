@@ -210,3 +210,45 @@ export async function valueHistory(items: Item[], days = 30): Promise<{ date: st
   return [...sums.entries()].filter(([, s]) => s.n >= maxN * 0.9).sort(([a], [b]) => a.localeCompare(b))
     .map(([date, s]) => ({ date, value: Math.round(s.value * 100) / 100 }));
 }
+
+// Preis je Eintrag vor `days` Tagen und zuletzt (Cardmarket-Tagespreise, gleiche Preisregel wie valueHistory); nur Nicht-Graded mit Cardmarket-Produkt
+export async function itemPriceChange(items: Item[], days: number): Promise<Map<string, { then: number; now: number }>> {
+  const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  const byProduct = new Map<number, Item[]>();
+  for (const i of items) {
+    if (i.is_graded) continue;
+    const v = pickVariant(i, i.cards.card_variants ?? []);
+    if (!v?.cardmarket_product_id || !priceGuideFits(i.language, v)) continue;
+    const pid = Number(v.cardmarket_product_id);
+    if (!byProduct.has(pid)) byProduct.set(pid, []);
+    byProduct.get(pid)!.push(i);
+  }
+  // je Produkt: erster Tag ab `since` (Vergleichswert) und letzter Tag (aktuell)
+  const first = new Map<string, { date: string; r: any }>(), last = new Map<string, { date: string; r: any }>();
+  for (const ids of chunk([...byProduct.keys()], 100)) {
+    for (let from = 0; ; from += 1000) {
+      const { data } = await supabase.from("cardmarket_prices").select("cardmarket_product_id,snapshot_date,trend,trend_foil,low,low_foil,avg7")
+        .in("cardmarket_product_id", ids).eq("source", "cardmarket_file").gte("snapshot_date", since)
+        .order("snapshot_date").range(from, from + 999);
+      for (const r of (data ?? []) as any[]) {
+        const k = String(r.cardmarket_product_id);
+        if (!first.has(k)) first.set(k, { date: r.snapshot_date, r });
+        last.set(k, { date: r.snapshot_date, r });
+      }
+      if (!data || data.length < 1000) break;
+    }
+  }
+  const out = new Map<string, { then: number; now: number }>();
+  for (const [pid, list] of byProduct) {
+    const a = first.get(String(pid)), b = last.get(String(pid));
+    if (!a || !b || a.date === b.date) continue;
+    for (const i of list) {
+      const foil = i.finish === "reverse_holo";
+      const pr = (r: any) => (foil ? (r.trend_foil ?? r.low_foil) : (r.avg7 ?? r.trend ?? r.low));
+      const pt = pr(a.r), pn = pr(b.r);
+      if (pt == null || pn == null) continue;
+      out.set(i.id, { then: Number(pt) * i.quantity, now: Number(pn) * i.quantity });
+    }
+  }
+  return out;
+}
