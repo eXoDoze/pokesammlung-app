@@ -2,11 +2,11 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { H, Panel, Pill, Screen, Sub, Thumb, Txt } from "../components/ui";
-import { REGION_TITLE, cardName } from "../lib/labels";
+import { cardName } from "../lib/labels";
 import { supabase } from "../lib/supabase";
 
 type Version = { id: string; number: string; name_en: string | null; name_de: string | null; name_ja: string | null; name_ko: string | null; name_zh: string | null; rarity: string | null; image_url: string | null; set_name: string; region: string; match: string };
-const REGION_NAME = REGION_TITLE;
+const REGION_NAME: Record<string, string> = { international: "Europäisch", japan: "Japanisch", korea: "Koreanisch", china: "Chinesisch", taiwan: "Taiwan" };
 
 export default function CardVersionsScreen() {
   const { id: raw } = useLocalSearchParams<{ id: string }>();
