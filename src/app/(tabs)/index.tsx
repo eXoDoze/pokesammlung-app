@@ -5,7 +5,7 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native"
 import { AufklappBox, AufklappZeile } from "../../components/Aufklapp";
 import { CardTags } from "../../components/CardTags";
 import { Empty, H, Panel, Pill, Screen, Segmented, Stat, Sub, Thumb, Txt } from "../../components/ui";
-import { fetchItems, itemPriceChange, valueHistory, valuesForItems } from "../../lib/data";
+import { HistDay, collectionHistory, fetchItems, itemPriceChange, valuesForItems } from "../../lib/data";
 import { bereinigeName, cardName, cardTags, eur, isoToDe, pct } from "../../lib/labels";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
@@ -85,7 +85,7 @@ export default function Start() {
   const [offen, setOffen] = useState<"mover" | "markt" | "gewinn" | "verlust" | null>("mover");
   const [sel, setSel] = useState<number | null>(null);
   const [chartW, setChartW] = useState(0);
-  const [hist, setHist] = useState<{ date: string; value: number }[]>([]);
+  const [hist, setHist] = useState<{ date: string; value: number; profit: number }[]>([]);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -108,10 +108,12 @@ export default function Start() {
         }).filter((r) => Math.abs(r.change) >= 0.005));
         setSum({ count, invested, pricedValue, value, missing, own: ownPrice, manual });
         {
-          // Verlauf nur mit gleichbleibender Kartenmenge; Skala so, dass der letzte Balken dem aktuellen Sammlungswert entspricht
-          const h = await valueHistory(items, 14, 7);
+          // Balken = Marktwert der Sammlung am jeweiligen Tag, Linie = Gewinn/Verlust zum Einkaufspreis. Skala: letzter Tag entspricht dem aktuellen Sammlungswert.
+          const all = await fetchItems(active.id, ["owned", "sold", "traded"]);
+          const h: HistDay[] = await collectionHistory(all, 14, 7);
           const lastV = h.length ? h[h.length - 1].value : 0;
-          setHist(lastV > 0 ? h.map((x) => ({ date: x.date, value: x.value * (value / lastV) })) : h);
+          const f = lastV > 0 ? value / lastV : 1;
+          setHist(h.map((x) => ({ date: x.date, value: x.value * f, profit: x.valueCost * f - x.paid })));
         }
         const o = await supabase.rpc("collection_movers", { p_collection: active.id, p_days: days, p_limit: 5 });
         setOwn((o.data ?? []) as Mover[]);
@@ -132,6 +134,9 @@ export default function Start() {
 
   const lo = hist.length ? Math.min(...hist.map((h) => h.value)) : 0;
   const hi = hist.length ? Math.max(...hist.map((h) => h.value)) : 0;
+  const pLo = hist.length ? Math.min(...hist.map((h) => h.profit)) : 0;
+  const pHi = hist.length ? Math.max(...hist.map((h) => h.profit)) : 0;
+  const lineY = (v: number) => (pHi === pLo ? 28 : 56 - ((v - pLo) / (pHi - pLo)) * 48);
   const GAP = 3;
   const barH = (v: number) => 10 + (hi === lo ? 28 : ((v - lo) / (hi - lo)) * 44);
   return (
@@ -157,7 +162,7 @@ export default function Start() {
                   </View>
                   {chartW > 0 && (() => {
                     const w = (chartW - GAP * (hist.length - 1)) / hist.length;
-                    const pts = hist.map((h, k) => ({ x: k * (w + GAP) + w / 2, y: 64 - barH(h.value) }));
+                    const pts = hist.map((h, k) => ({ x: k * (w + GAP) + w / 2, y: lineY(h.profit) }));
                     return (
                       <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: chartW, height: 64 }}>
                         {pts.slice(1).map((pt, k) => {
@@ -169,7 +174,7 @@ export default function Start() {
                     );
                   })()}
                 </View>
-                <Sub style={{ marginTop: 6 }}>{sel != null && hist[sel] ? `${isoToDe(hist[sel].date)}: ${eur(hist[sel].value)}` : `Marktwert, letzte ${hist.length} Tage (Balken gedrückt halten für den Wert)`}</Sub>
+                <Sub style={{ marginTop: 6 }}>{sel != null && hist[sel] ? `${isoToDe(hist[sel].date)}: Wert ${eur(hist[sel].value)} · Gewinn/Verlust ${eur(hist[sel].profit)}` : `Balken: Marktwert, Linie: Gewinn/Verlust, letzte ${hist.length} Tage (Balken gedrückt halten für die Werte)`}</Sub>
               </View>
             ) : (
               <Sub>Der Verlauf erscheint nach dem zweiten Tag mit Preisen.</Sub>
