@@ -85,7 +85,7 @@ export default function Start() {
   const [offen, setOffen] = useState<"mover" | "markt" | "gewinn" | "verlust" | null>("mover");
   const [sel, setSel] = useState<number | null>(null);
   const [chartW, setChartW] = useState(0);
-  const [hist, setHist] = useState<{ date: string; value: number; profit: number }[]>([]);
+  const [hist, setHist] = useState<HistDay[]>([]);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -110,14 +110,8 @@ export default function Start() {
           const change = c && c.now > 0 ? now - now * (c.then / c.now) : null;
           return { id: i.id, name: `${i.quantity > 1 ? `${i.quantity}× ` : ""}${cardName(i.cards)}`, image_url: i.cards.image_url, paid: Number(i.purchase_price) * i.quantity, now, diff: now - Number(i.purchase_price) * i.quantity, change };
         }));
-        {
-          // Balken = Marktwert der Sammlung am jeweiligen Tag, Linie = Gewinn/Verlust zum Einkaufspreis. Skala: letzter Tag entspricht dem aktuellen Sammlungswert.
-          const all = await fetchItems(active.id, ["owned", "sold", "traded"]);
-          const h: HistDay[] = await collectionHistory(all, 14, 7);
-          const lastV = h.length ? h[h.length - 1].value : 0;
-          const f = lastV > 0 ? value / lastV : 1;
-          setHist(h.map((x) => ({ date: x.date, value: x.value * f, profit: x.valueCost * f - x.paid })));
-        }
+        // Balken = Wert der heutigen Sammlung, Linie = Gewinn/Verlust; an allen Tagen dieselben Karten
+        setHist(await collectionHistory(items, vals, 14, 7));
         const o = await supabase.rpc("collection_movers", { p_collection: active.id, p_days: days, p_limit: 5 });
         setOwn((o.data ?? []) as Mover[]);
       }
@@ -177,7 +171,7 @@ export default function Start() {
                     );
                   })()}
                 </View>
-                <Sub style={{ marginTop: 6 }}>{sel != null && hist[sel] ? `${isoToDe(hist[sel].date)}: Wert ${eur(hist[sel].value)} · Gewinn/Verlust ${eur(hist[sel].profit)}` : `Balken: Marktwert, Linie: Gewinn/Verlust, letzte ${hist.length} Tage (Balken gedrückt halten für die Werte)`}</Sub>
+                <Sub style={{ marginTop: 6 }}>{sel != null && hist[sel] ? `${isoToDe(hist[sel].date)}: Wert ${eur(hist[sel].value)} · Gewinn/Verlust ${eur(hist[sel].profit)}` : `Preisverlauf deiner heutigen Karten, letzte ${hist.length} Stände. Balken: Wert, Linie: Gewinn/Verlust (Balken gedrückt halten für die Werte)`}</Sub>
               </View>
             ) : (
               <Sub>Der Verlauf erscheint nach dem zweiten Tag mit Preisen.</Sub>

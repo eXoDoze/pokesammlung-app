@@ -125,9 +125,11 @@ export default function ItemScreen() {
     Alert.alert("Karte verschieben?", `${cardName(item.cards)} in die Sammlung „${c.name}“ verschieben? Aus Bindern der bisherigen Sammlung wird die Karte entfernt.`, [
       { text: "Abbrechen", style: "cancel" },
       { text: "Verschieben", onPress: async () => {
-        await supabase.from("binder_slots").delete().eq("item_id", item.id);
-        const { error } = await supabase.from("collection_items").update({ collection_id: c.id }).eq("id", item.id);
-        if (error) { Alert.alert("Fehler", error.message); return; }
+        // Erst verschieben, dann den Binderplatz lösen: schlägt das Verschieben fehl, bleibt alles wie es war
+        const { data, error } = await supabase.from("collection_items").update({ collection_id: c.id }).eq("id", item.id).select("id");
+        if (error || !data?.length) { Alert.alert("Nicht verschoben", error?.message ?? "Die Karte konnte nicht verschoben werden."); return; }
+        const slots = await supabase.from("binder_slots").delete().eq("item_id", item.id);
+        if (slots.error) Alert.alert("Karte verschoben", "Der Platz im bisherigen Binder konnte nicht gelöst werden. Bitte entferne die Karte dort von Hand.");
         router.back();
       } },
     ]);

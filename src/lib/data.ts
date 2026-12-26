@@ -176,26 +176,27 @@ export async function valuesForItems(items: Item[]) {
   return new Map(items.map((i) => [i.id, valueOf(i, prices, cond, tcg)] as const));
 }
 
-// Verlauf der Sammlung pro Tag (Cardmarket Ø 7 Tage, ohne Graded). Pro Tag zählen die Karten, die an dem Tag schon in der Sammlung waren
-// (Kaufdatum bzw. Anlegedatum) und noch nicht verkauft/getauscht, und die an dem Tag einen Preis hatten.
-// value = Marktwert dieser Karten, valueCost = Marktwert der Karten mit bekanntem Einkaufspreis, paid = deren Einkaufspreis.
-export type HistDay = { date: string; value: number; valueCost: number; paid: number };
-export async function collectionHistory(items: Item[], days = 14, last = 7): Promise<HistDay[]> {
+// Verlauf der letzten Tage für die HEUTIGE Sammlung: an jedem Tag zählen dieselben Karten, neu eingetragene Karten erzeugen also keinen Sprung.
+// Ausgangspunkt ist der heutige Wert je Karte (wie auf der Kartenseite), zurückgerechnet mit der prozentualen Änderung des Cardmarket-Preises (Ø 7 Tage).
+// Karten ohne Preis an allen gezeigten Tagen, bewertete Karten und von Hand gesetzte Werte zählen durchgehend mit dem heutigen Wert.
+// Dadurch entspricht der letzte Tag genau Sammlungswert und Gewinn/Verlust der Startseite.
+export type HistDay = { date: string; value: number; profit: number };
+export async function collectionHistory(items: Item[], vals: Map<string, Value>, days = 14, last = 7): Promise<HistDay[]> {
   const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
-  const prod = (i: Item) => {
-    if (i.is_graded) return null;
+  const pidOf = new Map<string, number>();
+  for (const i of items) {
+    if (i.is_graded || vals.get(i.id)?.kind === "eigen") continue;
     const v = pickVariant(i, i.cards.card_variants ?? []);
-    return v?.cardmarket_product_id && priceGuideFits(i.language, v) ? Number(v.cardmarket_product_id) : null;
-  };
-  const ids = new Set<number>();
-  for (const i of items) { const p = prod(i); if (p) ids.add(p); }
+    if (v?.cardmarket_product_id && priceGuideFits(i.language, v)) pidOf.set(i.id, Number(v.cardmarket_product_id));
+  }
   const px = new Map<number, Map<string, { n: number | null; f: number | null }>>();
   const dates = new Set<string>();
-  for (const part of chunk([...ids], 100)) {
+  for (const part of chunk([...new Set(pidOf.values())], 100)) {
     for (let from = 0; ; from += 1000) {
-      const { data } = await supabase.from("cardmarket_prices").select("cardmarket_product_id,snapshot_date,trend,trend_foil,low,low_foil,avg7")
+      const { data, error } = await supabase.from("cardmarket_prices").select("cardmarket_product_id,snapshot_date,trend,trend_foil,low,low_foil,avg7")
         .in("cardmarket_product_id", part).eq("source", "cardmarket_file").gte("snapshot_date", since)
-        .order("snapshot_date").range(from, from + 999);
+        .order("snapshot_date").order("cardmarket_product_id").range(from, from + 999);
+      if (error) throw new Error(error.message);
       for (const r of (data ?? []) as any[]) {
         const pid = Number(r.cardmarket_product_id);
         const m = px.get(pid) ?? new Map(); px.set(pid, m);
@@ -207,24 +208,27 @@ export async function collectionHistory(items: Item[], days = 14, last = 7): Pro
     }
   }
   const shown = [...dates].sort().slice(-last);
-  return shown.map((date) => {
-    let value = 0, valueCost = 0, paid = 0;
-    for (const i of items) {
-      const start = (i.purchased_at ?? i.created_at ?? "").slice(0, 10);
-      if (start && start > date) continue;
-      if (i.closed_at && i.closed_at.slice(0, 10) <= date) continue;
-      const pid = prod(i); if (!pid) continue;
-      const x = px.get(pid)?.get(date); if (!x) continue;
-      const pr = i.finish === "reverse_holo" ? x.f : x.n; if (pr == null) continue;
-      value += pr * i.quantity;
-      const cost = i.self_pulled || i.gifted ? 0 : i.purchase_price;
-      if (cost != null) { valueCost += pr * i.quantity; paid += cost * i.quantity; }
-    }
-    return { date, value, valueCost, paid };
-  });
+  const out: HistDay[] = shown.map((date) => ({ date, value: 0, profit: 0 }));
+  for (const i of items) {
+    const v = vals.get(i.id);
+    const now = v ? v.price * i.quantity : 0;
+    const m = px.get(pidOf.get(i.id) ?? -1);
+    const row = shown.map((d) => { const x = m?.get(d); return x ? (i.finish === "reverse_holo" ? x.f : x.n) : null; });
+    const end = row[row.length - 1];
+    const ok = end != null && end > 0 && row.every((x) => x != null);
+    // Gleiche Regel wie die Kachel "Gewinn/Verlust": Wert der Karten mit bekannten Kosten minus eingetragene Kaufpreise
+    const known = i.purchase_price != null || i.self_pulled || i.gifted;
+    const cost = (i.purchase_price ?? 0) * i.quantity;
+    out.forEach((o, k) => {
+      const w = ok ? now * ((row[k] as number) / (end as number)) : now;
+      o.value += w;
+      if (known) o.profit += w - cost;
+    });
+  }
+  return out;
 }
 
-// Preis je Eintrag vor `days` Tagen und zuletzt (Cardmarket-Tagespreise, gleiche Preisregel wie valueHistory); nur Nicht-Graded mit Cardmarket-Produkt
+// Preis je Eintrag vor `days` Tagen und zuletzt (Cardmarket-Tagespreise, gleiche Preisregel wie collectionHistory); nur Nicht-Graded mit Cardmarket-Produkt
 export async function itemPriceChange(items: Item[], days: number): Promise<Map<string, { then: number; now: number }>> {
   const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
   const byProduct = new Map<number, Item[]>();
@@ -242,7 +246,7 @@ export async function itemPriceChange(items: Item[], days: number): Promise<Map<
     for (let from = 0; ; from += 1000) {
       const { data } = await supabase.from("cardmarket_prices").select("cardmarket_product_id,snapshot_date,trend,trend_foil,low,low_foil,avg7")
         .in("cardmarket_product_id", ids).eq("source", "cardmarket_file").gte("snapshot_date", since)
-        .order("snapshot_date").range(from, from + 999);
+        .order("snapshot_date").order("cardmarket_product_id").range(from, from + 999);
       for (const r of (data ?? []) as any[]) {
         const k = String(r.cardmarket_product_id);
         if (!first.has(k)) first.set(k, { date: r.snapshot_date, r });

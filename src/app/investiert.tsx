@@ -27,27 +27,31 @@ export default function InvestedScreen() {
     })();
   }, [active]));
 
+  // Alle Einträge mit Kosten und heutigem Wert bzw. Erlös; Summen hängen nicht von der Suche ab
+  const alle = useMemo(() => (items ?? []).map((i) => {
+    const paid = i.self_pulled || i.gifted ? 0 : Number(i.purchase_price) * i.quantity;
+    const v = vals.get(i.id);
+    const now = i.status === "sold" ? (i.sold_price != null ? i.sold_price * i.quantity : null) : v ? v.price * i.quantity : null;
+    return { i, paid, now, diff: now != null ? now - paid : null };
+  }), [items, vals]);
+
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const r = (items ?? []).filter((i) => !s || [i.cards.name_en, i.cards.name_de, i.cards.name_ja, i.cards.number, i.cards.sets?.name_de, i.cards.sets?.name_en].some((x) => x?.toLowerCase().includes(s))).map((i) => {
-      const paid = i.self_pulled || i.gifted ? 0 : Number(i.purchase_price) * i.quantity;
-      const v = vals.get(i.id);
-      const sold = i.status === "sold";
-      const now = sold ? (i.sold_price != null ? i.sold_price * i.quantity : null) : v ? v.price * i.quantity : null;
-      return { i, paid, now, diff: now != null ? now - paid : null };
-    });
+    const r = alle.filter(({ i }) => !s || [i.cards.name_en, i.cards.name_de, i.cards.name_ja, i.cards.number, i.cards.sets?.name_de, i.cards.sets?.name_en].some((x) => x?.toLowerCase().includes(s)));
     r.sort((a, b) =>
       sort === "diff_asc" ? (a.diff ?? 1e12) - (b.diff ?? 1e12)
       : sort === "diff_desc" ? (b.diff ?? -1e12) - (a.diff ?? -1e12)
       : b.paid - a.paid);
     return r;
-  }, [items, vals, sort, q]);
+  }, [alle, sort, q]);
 
-  const paidSum = rows.reduce((s, r) => s + r.paid, 0);
-  const priced = rows.filter((r) => r.now != null);
-  const nowSum = priced.reduce((s, r) => s + (r.now ?? 0), 0);
-  const paidPriced = priced.reduce((s, r) => s + r.paid, 0);
-  const diffSum = nowSum - paidPriced;
+  const summe = (l: typeof alle) => {
+    const priced = l.filter((r) => r.now != null);
+    const now = priced.reduce((s, r) => s + (r.now ?? 0), 0);
+    return { n: l.length, ohne: l.length - priced.length, paid: l.reduce((s, r) => s + r.paid, 0), now, diff: now - priced.reduce((s, r) => s + r.paid, 0) };
+  };
+  const bestand = summe(alle.filter((r) => r.i.status !== "sold"));
+  const verkauft = summe(alle.filter((r) => r.i.status === "sold"));
 
   return (
     <Screen>
@@ -58,15 +62,26 @@ export default function InvestedScreen() {
         {items && items.length > 0 && (
           <>
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <Stat label="Investiert" value={eur(paidSum)} />
-              <Stat label="Wert / Erlös" value={eur(nowSum)} />
-              <Stat label="Gewinn/Verlust" value={eur(diffSum)} color={diffSum >= 0 ? t.good : t.bad} />
+              <Stat label="Investiert" value={eur(bestand.paid)} />
+              <Stat label="Aktueller Wert" value={eur(bestand.now)} />
+              <Stat label="Gewinn/Verlust" value={eur(bestand.diff)} color={bestand.diff >= 0 ? t.good : t.bad} />
             </View>
-            <Sub style={{ marginTop: 8 }}>{rows.length} Einträge mit Kaufpreis, selbst gezogen oder geschenkt{priced.length < rows.length ? ` · ${rows.length - priced.length} ohne aktuellen Preis (nicht in Wert und Gewinn/Verlust)` : ""}.</Sub>
+            <Sub style={{ marginTop: 8 }}>Bestand: {bestand.n} Einträge mit Kaufpreis, selbst gezogen oder geschenkt{bestand.ohne ? ` · ${bestand.ohne} ohne aktuellen Preis (nicht in Wert und Gewinn/Verlust)` : ""}.</Sub>
+            {verkauft.n > 0 && (
+              <>
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
+                  <Stat label="Einkauf" value={eur(verkauft.paid)} />
+                  <Stat label="Erlös" value={eur(verkauft.now)} />
+                  <Stat label="Gewinn/Verlust" value={eur(verkauft.diff)} color={verkauft.diff >= 0 ? t.good : t.bad} />
+                </View>
+                <Sub style={{ marginTop: 8 }}>Verkauft: {verkauft.n} Einträge mit Kaufpreis, selbst gezogen oder geschenkt{verkauft.ohne ? ` · ${verkauft.ohne} ohne Verkaufspreis` : ""}.</Sub>
+              </>
+            )}
             <View style={{ marginTop: 10 }}>
               <Field label="" value={q} onChangeText={setQ} placeholder="Karte suchen: Name, Nummer oder Set" />
               <Segmented value={sort} onChange={setSort} options={[{ value: "paid", label: "Kaufpreis" }, { value: "diff_asc", label: "Verlust zuerst" }, { value: "diff_desc", label: "Gewinn zuerst" }]} />
             </View>
+            {rows.length === 0 && <Sub style={{ marginTop: 10 }}>Keine Karte gefunden.</Sub>}
             <Panel style={{ marginTop: 10 }}>
               {rows.map(({ i, paid, now, diff }) => (
                 <Pressable key={i.id} onPress={() => router.push(`/item/${i.id}` as any)} style={{ flexDirection: "row", gap: 12, paddingVertical: 8, alignItems: "center" }}>
