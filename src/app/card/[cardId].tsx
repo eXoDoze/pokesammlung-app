@@ -7,7 +7,7 @@ import { FehlerMelden } from "../../components/FehlerMelden";
 import { HoloFoil } from "../../components/HoloFoil";
 import { bildQuelle, CardImg, Btn, Chip, Field, Panel, Pill, Row, Screen, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, PriceRow, Variant, jaLinkProduct, latestCondPrices, latestPrices, ITEM_SELECT, Item, priceGuideFits, valuesForItems, Value } from "../../lib/data";
-import { CONDITIONS, FINISH_LABEL, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, zeigtHoloGlanz, bereinigeName, ebaySoldUrl, eur, isFirstEd, isShadowless, variantBadge, variantLabel, variantLabels, setTitle, stampLabel } from "../../lib/labels";
+import { CONDITIONS, FINISH_LABEL, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, zeigtHoloGlanz, bereinigeName, ebaySoldUrl, ersatzHinweis, eur, isFirstEd, isShadowless, variantBadge, variantLabel, variantLabels, setTitle, stampLabel } from "../../lib/labels";
 import { useApp } from "../../lib/session";
 import { SUPABASE_URL } from "../../lib/config";
 import { supabase } from "../../lib/supabase";
@@ -92,12 +92,12 @@ export default function CardScreen() {
         throw new Error(detail || error.message);
       }
       if ((data as any)?.error) throw new Error((data as any).error);
-      const d = data as { all: number | null; de: number | null; offers: number; cached?: boolean; debug?: any };
+      const d = data as { all: number | null; de: number | null; offers: number; cached?: boolean; debug?: any; fallback?: boolean; price_condition?: string };
       setCond(await latestCondPrices([id]));
       const label = CONDITIONS.find((c) => c.code === liveCond)?.label ?? liveCond;
       setLiveMsg((m) => ({ ...m, [v.id]: d.all == null
         ? `Zustand ${label}: aktuell kein Angebot auf Cardmarket gefunden.${d.debug ? ` [Diagnose: ${JSON.stringify(d.debug).slice(0, 1500)}]` : ""}`
-        : `${label}: günstigstes Angebot ${eur(d.all)} (alle Verkäufer, ${d.offers} Angebote)${d.de != null ? ` · ${eur(d.de)} (nur Deutschland)` : ""}${d.cached ? " · vor wenigen Minuten geladen" : " · gerade geladen"}` }));
+        : `${label}: günstigstes Angebot ${eur(d.all)} (alle Verkäufer, ${d.offers} Angebote)${d.de != null ? ` · ${eur(d.de)} (nur Deutschland)` : ""}${d.cached ? " · vor wenigen Minuten geladen" : " · gerade geladen"}${d.fallback && d.price_condition ? ` · ${ersatzHinweis(liveCond, d.price_condition)}` : ""}` }));
     } catch (e: any) {
       setLiveMsg((m) => ({ ...m, [v.id]: `Preis konnte nicht geladen werden: ${e.message ?? e}` }));
     }
@@ -287,7 +287,7 @@ export default function CardScreen() {
                       <Txt bold>{vLabels.get(v.id) ?? variantLabel(v)}</Txt>
                       <Sub>Ø 7 Tage: {eur(c.row && c.fits && !c.rev ? c.row.avg7 : c.trend ?? c.minCond)}{c.trend != null ? ` · Trend: ${eur(c.trend)}` : ""}</Sub>
                       {rows.length ? <Sub style={{ marginTop: 4 }}>Je Zustand: alle Verkäufer · nur Deutschland</Sub> : <Sub style={{ marginTop: 4 }}>Noch keine Zustandspreise geladen.</Sub>}
-                      {rows.map((r) => <Sub key={r.cc.code}>{r.cc.label}: {eur(r.all ? Number(r.all.price) : null)} · {eur(r.de ? Number(r.de.price) : null)}{datum(r.all?.fetched_at ?? r.de?.fetched_at) ? ` · Stand ${datum(r.all?.fetched_at ?? r.de?.fetched_at)}` : ""}</Sub>)}
+                      {rows.map((r) => { const used = [r.all, r.de].find((x) => x?.price_condition && x.price_condition !== r.cc.code)?.price_condition; return <Sub key={r.cc.code}>{r.cc.label}: {eur(r.all ? Number(r.all.price) : null)} · {eur(r.de ? Number(r.de.price) : null)}{datum(r.all?.fetched_at ?? r.de?.fetched_at) ? ` · Stand ${datum(r.all?.fetched_at ?? r.de?.fetched_at)}` : ""}{used ? ` · ${ersatzHinweis(r.cc.code, used)}` : ""}</Sub>; })}
                     </View>
                   );
                 })}

@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Text, View } from "react-native";
 import { Btn, Chip, Field } from "./ui";
 import type { Variant } from "../lib/data";
-import { CONDITIONS, cmLanguage, eur, isFirstEd } from "../lib/labels";
+import { CONDITIONS, cmLanguage, ersatzHinweis, eur, isFirstEd } from "../lib/labels";
 import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
 
@@ -33,15 +33,16 @@ export function MesseCheck({ cardId, setId, region, wishVariantId, wishCondition
       });
       if (error) throw new Error(error.message);
       if ((data as any)?.error) throw new Error((data as any).error);
-      const d = data as { all: number | null; de: number | null; offers: number };
+      const d = data as { all: number | null; de: number | null; offers: number; fallback?: boolean; price_condition?: string };
+      const hint = d.fallback && d.price_condition ? ` · ${ersatzHinweis(cond, d.price_condition)}` : "";
       if (d.all == null) { setRes({ tone: "none", text: "Auf Cardmarket gibt es aktuell kein Angebot in diesem Zustand – kein Vergleich möglich." }); }
-      else if (!Number.isFinite(stand) || stand <= 0) { setRes({ tone: "none", text: `Günstigstes Angebot (${cond}): ${eur(d.all)}${d.de != null ? ` · nur Deutschland ${eur(d.de)}` : ""} · ${d.offers} Angebote. Gib oben den Messepreis ein, dann bewerte ich ihn.` }); }
+      else if (!Number.isFinite(stand) || stand <= 0) { setRes({ tone: "none", text: `Günstigstes Angebot (${cond}): ${eur(d.all)}${d.de != null ? ` · nur Deutschland ${eur(d.de)}` : ""} · ${d.offers} Angebote${hint}. Gib oben den Messepreis ein, dann bewerte ich ihn.` }); }
       else {
         const ref = d.all;
         const diff = ((stand - ref) / ref) * 100;
         const tone = stand <= ref * 1.05 ? "good" : stand <= ref * 1.25 ? "ok" : "bad";
         const head = tone === "good" ? "✅ Guter Preis" : tone === "ok" ? "🟡 Etwas über Cardmarket" : "❌ Zu teuer";
-        setRes({ tone, text: `${head}: ${eur(stand)} am Stand vs. ${eur(ref)} günstigstes Angebot (${diff >= 0 ? "+" : ""}${Math.round(diff)} %)${d.de != null ? ` · nur Deutschland ${eur(d.de)}` : ""} · ${d.offers} Angebote` });
+        setRes({ tone, text: `${head}: ${eur(stand)} am Stand vs. ${eur(ref)} günstigstes Angebot (${diff >= 0 ? "+" : ""}${Math.round(diff)} %)${d.de != null ? ` · nur Deutschland ${eur(d.de)}` : ""} · ${d.offers} Angebote${hint}` });
       }
     } catch (e: any) {
       setRes({ tone: "none", text: `Preis konnte nicht geladen werden: ${e.message ?? e}` });

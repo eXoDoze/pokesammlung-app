@@ -10,7 +10,7 @@ import { FehlerMelden } from "../../components/FehlerMelden";
 import { FormValues, ItemForm } from "../../components/ItemForm";
 import { bildQuelle, BOOSTER_ICON, Btn, CardImg, Chip, Field, H, Panel, Pill, Row, Screen, Segmented, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, ITEM_SELECT, Item, PriceRow, Value, findCond, latestCondPrices, latestPrices, priceGuideFits, valuesForItems, jaLinkProduct, pickVariant } from "../../lib/data";
-import { cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, zeigtHoloGlanz, bereinigeName, conditionLabel, deToIso, eur, isoToDe, setTitle, todayDe } from "../../lib/labels";
+import { cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, zeigtHoloGlanz, bereinigeName, conditionLabel, ersatzHinweis, deToIso, eur, isoToDe, setTitle, todayDe } from "../../lib/labels";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
 import { hueFor } from "../../lib/theme";
@@ -77,7 +77,7 @@ export default function ItemScreen() {
   const urlPlain = cardmarketUrl({ productId: v?.cardmarket_product_id ?? jaProduct, directUrl: item.cards.cardmarket_url });
   const deCond = findCond(item, cond, "DE");
   const kindLabel = val
-    ? val.kind === "zustand" ? `Günstigstes Angebot · ${conditionLabel(item.condition)} · alle Verkäufer${val.at ? ` · Stand ${new Date(val.at).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}` : ""}`
+    ? val.kind === "zustand" ? `${val.priceCondition ? `Median der Angebote · ${conditionLabel(val.priceCondition)}` : `Günstigstes Angebot · ${conditionLabel(item.condition)}`} · alle Verkäufer${val.at ? ` · Stand ${new Date(val.at).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}` : ""}`
       : val.kind === "ab" ? "Günstigstes Angebot · alle Zustände · alle Verkäufer"
       : val.kind === "markt" ? (val.scope === "TCGplayer" ? "TCGplayer-Marktpreis" : "Cardmarket-Durchschnitt (Ø 7 Tage, alle Zustände)")
       : "Eigener Wert (hat Vorrang vor Cardmarket)"
@@ -97,10 +97,10 @@ export default function ItemScreen() {
       });
       if (error) throw new Error(error.message);
       if ((data as any)?.error) throw new Error((data as any).error);
-      const d = data as { all: number | null; de: number | null; offers: number };
+      const d = data as { all: number | null; de: number | null; offers: number; fallback?: boolean; price_condition?: string };
       setCond(await latestCondPrices([item.card_id]));
       setVal((await valuesForItems([item])).get(item.id) ?? null);
-      setLiveMsg(d.all == null ? "Aktuell kein Angebot in diesem Zustand auf Cardmarket." : `Aktualisiert: ${eur(d.all)} (alle Verkäufer, ${d.offers} Angebote)${d.de != null ? ` · ${eur(d.de)} (nur Deutschland)` : ""}`);
+      setLiveMsg(d.all == null ? "Aktuell kein Angebot in diesem Zustand auf Cardmarket." : `Aktualisiert: ${eur(d.all)} (alle Verkäufer, ${d.offers} Angebote)${d.de != null ? ` · ${eur(d.de)} (nur Deutschland)` : ""}${d.fallback && d.price_condition ? ` · ${ersatzHinweis(item.condition, d.price_condition)}` : ""}`);
     } catch (e: any) { setLiveMsg(`Preis konnte nicht geladen werden: ${e.message ?? e}`); }
     setLiveBusy(false);
   };
@@ -171,6 +171,7 @@ export default function ItemScreen() {
             <>
               <Txt bold style={{ fontSize: 24 }}>{eur(val.price)}{item.quantity > 1 ? `  ·  ${eur(val.price * item.quantity)} gesamt` : ""}</Txt>
               <Sub>{kindLabel}</Sub>
+              {val?.kind === "zustand" && val.priceCondition ? <Sub style={{ color: "#c2410c", fontWeight: "600" }}>{ersatzHinweis(item.condition, val.priceCondition)}</Sub> : null}
             </>
           ) : <Sub>{row && !fits ? "Kein Preis angezeigt: Cardmarket führt diese Karte nur als gemeinsames Produkt für mehrere Sprachen, ein Preis wäre ungenau. Schau über den Link ohne Filter nach und trag unten einen eigenen Wert ein." : "Kein Preis vorhanden. Du kannst unten einen eigenen Wert eintragen."}</Sub>}
           {!val && katalog ? (

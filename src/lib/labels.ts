@@ -8,6 +8,9 @@ export const CONDITIONS = [
   { code: "PO", label: "Poor", cm: 7 },
 ] as const;
 export const conditionLabel = (c: string) => CONDITIONS.find((x) => x.code === c)?.label ?? c;
+// Hinweis, wenn der Preis von einem schlechteren Zustand stammt (gewünschter Zustand nicht gefunden bzw. nicht angeboten)
+export const ersatzHinweis = (requested: string, used: string) =>
+  `Preis des schlechteren Zustands ${conditionLabel(used)} (Median der Angebote), weil der Preis für ${conditionLabel(requested)} nicht gefunden werden konnte oder nicht existiert.`;
 
 export const FINISH_LABEL: Record<string, string> = {
   non_holo: "Non-Holo", holo: "Holo", reverse_holo: "Reverse Holo",
