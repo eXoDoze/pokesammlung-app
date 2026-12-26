@@ -1,4 +1,4 @@
-import { isFirstEd, isShadowless } from "./labels";
+import { ausBesseremZustand, isFirstEd, isShadowless } from "./labels";
 import { supabase } from "./supabase";
 
 export type Variant = {
@@ -31,7 +31,8 @@ export type CondPrice = {
   card_id: string; product_id?: number | null; language: string; finish: string; is_first_edition: boolean; stamp: string | null;
   condition: string; is_graded: boolean; grading_company: string | null; grade: number | null;
   price: number; seller_scope: string; fetched_at: string;
-  price_condition?: string | null; // Zustand, für den der Preis wirklich gilt (weicht ab, wenn der gewählte Zustand nicht angeboten wird)
+  price_condition?: string | null; // Zustand, aus dem der Preis wirklich stammt (besser = Obergrenze, schlechter = Ersatz)
+  regel?: number; // 1 = alte Preisregel, 2 = günstigstes Angebot im eigenen oder besseren Zustand
 };
 
 // Tagespreis aus TCGplayer (in Euro) für Karten ohne Cardmarket-Produkt
@@ -116,6 +117,8 @@ export function findCond(item: Item, cond: CondPrice[], scope: "alle" | "DE"): C
   // Zustandspreise gelten je Cardmarket-Produkt (Version); Preise ohne Produktangabe sind nicht eindeutig zuzuordnen und zählen nicht
   const pid = pickVariant(item, item.cards?.card_variants ?? [])?.cardmarket_product_id;
   return cond.find((p) =>
+    // Alte Preise aus einem besseren Zustand waren reine Ersatzpreise und meist viel zu hoch: nicht mehr verwenden
+    !((p.regel ?? 1) < 2 && ausBesseremZustand(p.condition, p.price_condition)) &&
     (!pid || (p.product_id != null && Number(p.product_id) === Number(pid))) &&
     (scope === "DE" ? p.seller_scope === "DE" : p.seller_scope !== "DE") &&
     p.card_id === item.card_id && p.condition === (item.is_graded ? "MT" : item.condition) &&
@@ -143,7 +146,7 @@ export const priceGuideFits = (lang: string | null | undefined, v: Pick<Variant,
 export function valueOf(item: Item, prices: Map<number, PriceRow>, cond: CondPrice[], tcg?: Map<string, TcgPrice>): Value {
   if (item.manual_value != null) return { price: Number(item.manual_value), kind: "eigen" };
   const c = findCond(item, cond, "alle");
-  // priceCondition: gesetzt, wenn der gewählte Zustand nicht angeboten wird und der Preis von einem schlechteren Zustand stammt
+  // priceCondition: gesetzt, wenn der Preis aus einem anderen Zustand stammt (besser = Obergrenze, schlechter = Ersatzpreis)
   if (c) return { price: Number(c.price), kind: "zustand", scope: "alle", at: c.fetched_at ?? null, priceCondition: c.price_condition && c.price_condition !== c.condition ? c.price_condition : null };
   // Graded-Karten haben nur Zustandspreise
   // 1st Edition: Cardmarkets Preisliste gilt für das ganze Produkt (alle Auflagen) -> hier keinen Ersatzpreis anzeigen

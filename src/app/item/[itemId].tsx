@@ -10,7 +10,7 @@ import { FehlerMelden } from "../../components/FehlerMelden";
 import { FormValues, ItemForm } from "../../components/ItemForm";
 import { bildQuelle, BOOSTER_ICON, Btn, CardImg, Chip, Field, H, Panel, Pill, Row, Screen, Segmented, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, ITEM_SELECT, Item, PriceRow, Value, findCond, latestCondPrices, latestPrices, priceGuideFits, valuesForItems, jaLinkProduct, pickVariant } from "../../lib/data";
-import { cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, zeigtHoloGlanz, bereinigeName, conditionLabel, ersatzHinweis, deToIso, eur, isoToDe, setTitle, todayDe } from "../../lib/labels";
+import { ausBesseremZustand, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, zeigtHoloGlanz, bereinigeName, conditionLabel, ersatzHinweis, deToIso, eur, isoToDe, setTitle, todayDe } from "../../lib/labels";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
 import { hueFor } from "../../lib/theme";
@@ -77,7 +77,7 @@ export default function ItemScreen() {
   const urlPlain = cardmarketUrl({ productId: v?.cardmarket_product_id ?? jaProduct, directUrl: item.cards.cardmarket_url });
   const deCond = findCond(item, cond, "DE");
   const kindLabel = val
-    ? val.kind === "zustand" ? `${val.priceCondition ? `Median der Angebote · ${conditionLabel(val.priceCondition)}` : `Günstigstes Angebot · ${conditionLabel(item.condition)}`} · alle Verkäufer${val.at ? ` · Stand ${new Date(val.at).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}` : ""}`
+    ? val.kind === "zustand" ? `${ausBesseremZustand(item.condition, val.priceCondition) ? `Höchstens · günstigstes Angebot in ${conditionLabel(val.priceCondition!)}` : val.priceCondition ? `Median der Angebote · ${conditionLabel(val.priceCondition)}` : `Günstigstes Angebot · ${conditionLabel(item.condition)}`} · alle Verkäufer${val.at ? ` · Stand ${new Date(val.at).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}` : ""}`
       : val.kind === "ab" ? "Günstigstes Angebot · alle Zustände · alle Verkäufer"
       : val.kind === "markt" ? (val.scope === "TCGplayer" ? "TCGplayer-Marktpreis" : "Cardmarket-Durchschnitt (Ø 7 Tage, alle Zustände)")
       : "Eigener Wert (hat Vorrang vor Cardmarket)"
@@ -181,7 +181,7 @@ export default function ItemScreen() {
           ) : null}
           {!item.is_graded && (
             <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
-              <Stat label={`Nur Verkäufer aus Deutschland · ${conditionLabel(item.condition)}`} value={eur(deCond ? Number(deCond.price) : null)} />
+              <Stat label={`Nur Verkäufer aus Deutschland · ${ausBesseremZustand(item.condition, deCond?.price_condition) ? `höchstens, Angebot in ${conditionLabel(deCond!.price_condition!)}` : conditionLabel(item.condition)}`} value={eur(deCond ? Number(deCond.price) : null)} />
             </View>
           )}
           {!isWish && (() => {
