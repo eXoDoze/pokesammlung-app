@@ -176,8 +176,9 @@ export async function valuesForItems(items: Item[]) {
   return new Map(items.map((i) => [i.id, valueOf(i, prices, cond, tcg)] as const));
 }
 
-// Verlauf des Sammlungswerts (Ø 7 Tage, ohne Graded) aus den gespeicherten Tagespreisen
-export async function valueHistory(items: Item[], days = 30): Promise<{ date: string; value: number }[]> {
+// Verlauf des Sammlungswerts (Ø 7 Tage, ohne Graded) aus den gespeicherten Tagespreisen.
+// Verglichen werden nur Karten, die an ALLEN gezeigten Tagen einen Preis hatten – sonst wirkt es wie ein Anstieg, wenn nur mehr Karten Preise bekommen.
+export async function valueHistory(items: Item[], days = 30, last = 7): Promise<{ date: string; value: number }[]> {
   const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
   const byProduct = new Map<number, { qty: number; foil: boolean }[]>();
   for (const i of items) {
@@ -188,26 +189,40 @@ export async function valueHistory(items: Item[], days = 30): Promise<{ date: st
     if (!byProduct.has(pid)) byProduct.set(pid, []);
     byProduct.get(pid)!.push({ qty: i.quantity, foil: i.finish === "reverse_holo" });
   }
-  const sums = new Map<string, { value: number; n: number }>();
+  // Preis je Produkt, Tag und Variante (Normal/Foil)
+  const px = new Map<number, Map<string, { n: number | null; f: number | null }>>();
+  const dates = new Set<string>();
   for (const ids of chunk([...byProduct.keys()], 100)) {
     for (let from = 0; ; from += 1000) {
       const { data } = await supabase.from("cardmarket_prices").select("cardmarket_product_id,snapshot_date,trend,trend_foil,low,low_foil,avg7")
         .in("cardmarket_product_id", ids).eq("source", "cardmarket_file").gte("snapshot_date", since)
         .order("snapshot_date").range(from, from + 999);
       for (const r of (data ?? []) as any[]) {
-        for (const u of byProduct.get(Number(r.cardmarket_product_id)) ?? []) {
-          const p = u.foil ? (r.trend_foil ?? r.low_foil) : (r.avg7 ?? r.trend ?? r.low);
-          if (p == null) continue;
-          const s = sums.get(r.snapshot_date) ?? { value: 0, n: 0 };
-          s.value += Number(p) * u.qty; s.n += 1; sums.set(r.snapshot_date, s);
-        }
+        const pid = Number(r.cardmarket_product_id);
+        const m = px.get(pid) ?? new Map(); px.set(pid, m);
+        const n = r.avg7 ?? r.trend ?? r.low, f = r.trend_foil ?? r.low_foil;
+        m.set(r.snapshot_date, { n: n == null ? null : Number(n), f: f == null ? null : Number(f) });
+        dates.add(r.snapshot_date);
       }
       if (!data || data.length < 1000) break;
     }
   }
-  // grober Überblick: alle Tage mit Preisen, auch wenn sich der Kartenbestand oder die Preisabdeckung geändert hat
-  return [...sums.entries()].sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, s]) => ({ date, value: Math.round(s.value * 100) / 100 }));
+  const shown = [...dates].sort().slice(-last);
+  const out = shown.map((date) => ({ date, value: 0 }));
+  for (const [pid, units] of byProduct) {
+    const m = px.get(pid);
+    if (!m) continue;
+    const prices: number[][] = [];
+    let ok = true;
+    for (const u of units) {
+      const row = shown.map((d) => { const x = m.get(d); return x ? (u.foil ? x.f : x.n) : null; });
+      if (row.some((x) => x == null)) { ok = false; break; }
+      prices.push(row as number[]);
+    }
+    if (!ok) continue;
+    units.forEach((u, k) => prices[k].forEach((pr, di) => { out[di].value += pr * u.qty; }));
+  }
+  return out.map((o) => ({ date: o.date, value: Math.round(o.value * 100) / 100 }));
 }
 
 // Preis je Eintrag vor `days` Tagen und zuletzt (Cardmarket-Tagespreise, gleiche Preisregel wie valueHistory); nur Nicht-Graded mit Cardmarket-Produkt

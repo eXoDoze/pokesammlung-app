@@ -107,7 +107,12 @@ export default function Start() {
           return { id: i.id, name: `${i.quantity > 1 ? `${i.quantity}× ` : ""}${cardName(i.cards)}`, image_url: i.cards.image_url, paid: Number(i.purchase_price) * i.quantity, then: c.then, now: c.now, change: c.now - c.then };
         }).filter((r) => Math.abs(r.change) >= 0.005));
         setSum({ count, invested, pricedValue, value, missing, own: ownPrice, manual });
-        setHist((await valueHistory(items, 14)).slice(-7));
+        {
+          // Verlauf nur mit gleichbleibender Kartenmenge; Skala so, dass der letzte Balken dem aktuellen Sammlungswert entspricht
+          const h = await valueHistory(items, 14, 7);
+          const lastV = h.length ? h[h.length - 1].value : 0;
+          setHist(lastV > 0 ? h.map((x) => ({ date: x.date, value: x.value * (value / lastV) })) : h);
+        }
         const o = await supabase.rpc("collection_movers", { p_collection: active.id, p_days: days, p_limit: 5 });
         setOwn((o.data ?? []) as Mover[]);
       }
