@@ -102,11 +102,14 @@ export default function Start() {
           if (v) { value += v.price * i.quantity; if (v.kind === "zustand") ownPrice += 1; if (v.kind === "eigen") manual += 1; } else missing += 1;
         }
         const ch = await itemPriceChange(items.filter((i) => i.purchase_price != null), days);
-        setGv(items.filter((i) => ch.has(i.id)).map((i) => {
+        // Gewinn/Verlust jetzt = derselbe Wert wie auf der Kartenseite (Wert minus Kaufpreis); die Veränderung kommt aus der prozentualen Marktpreisänderung im Zeitraum
+        setGv(items.filter((i) => ch.has(i.id) && vals.get(i.id)).map((i) => {
           const c = ch.get(i.id)!;
-          return { id: i.id, name: `${i.quantity > 1 ? `${i.quantity}× ` : ""}${cardName(i.cards)}`, image_url: i.cards.image_url, paid: Number(i.purchase_price) * i.quantity, then: c.then, now: c.now, change: c.now - c.then };
+          const now = vals.get(i.id)!.price * i.quantity;
+          const ratio = c.now > 0 ? c.then / c.now : 1;
+          const then = now * ratio;
+          return { id: i.id, name: `${i.quantity > 1 ? `${i.quantity}× ` : ""}${cardName(i.cards)}`, image_url: i.cards.image_url, paid: Number(i.purchase_price) * i.quantity, then, now, change: now - then };
         }).filter((r) => Math.abs(r.change) >= 0.005));
-        setSum({ count, invested, pricedValue, value, missing, own: ownPrice, manual });
         {
           // Balken = Marktwert der Sammlung am jeweiligen Tag, Linie = Gewinn/Verlust zum Einkaufspreis. Skala: letzter Tag entspricht dem aktuellen Sammlungswert.
           const all = await fetchItems(active.id, ["owned", "sold", "traded"]);

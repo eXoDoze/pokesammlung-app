@@ -254,7 +254,8 @@ export async function itemPriceChange(items: Item[], days: number): Promise<Map<
   const out = new Map<string, { then: number; now: number }>();
   for (const [pid, list] of byProduct) {
     const a = first.get(String(pid)), b = last.get(String(pid));
-    if (!a || !b || a.date === b.date) continue;
+    // Vergleichstag muss wirklich ca. `days` Tage zurückliegen (sonst Preis erst seit Kurzem vorhanden)
+    if (!a || !b || a.date === b.date || a.date > new Date(Date.now() - (days - 2) * 86400000).toISOString().slice(0, 10)) continue;
     for (const i of list) {
       const foil = i.finish === "reverse_holo";
       const pr = (r: any) => (foil ? (r.trend_foil ?? r.low_foil) : (r.avg7 ?? r.trend ?? r.low));
