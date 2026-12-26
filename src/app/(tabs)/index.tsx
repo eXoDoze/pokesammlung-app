@@ -101,6 +101,7 @@ export default function Start() {
           if (v && (i.purchase_price != null || i.self_pulled || i.gifted)) pricedValue += v.price * i.quantity;
           if (v) { value += v.price * i.quantity; if (v.kind === "zustand") ownPrice += 1; if (v.kind === "eigen") manual += 1; } else missing += 1;
         }
+        setSum({ count, invested, pricedValue, value, missing, own: ownPrice, manual });
         const ch = await itemPriceChange(items.filter((i) => i.purchase_price != null), days);
         // Gewinn/Verlust = derselbe Wert wie auf der Kartenseite (Wert minus Kaufpreis); die Veränderung im Zeitraum kommt aus der prozentualen Marktpreisänderung
         setGv(items.filter((i) => i.purchase_price != null && vals.get(i.id)).map((i) => {
