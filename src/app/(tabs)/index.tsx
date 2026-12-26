@@ -52,11 +52,11 @@ function MoverList({ rows, own, collectionId, tage = 7 }: { rows: Mover[]; own?:
   );
 }
 
-type GV = { id: string; name: string; image_url: string | null; paid: number; then: number; now: number; change: number };
-function GewinnListe({ rows }: { rows: GV[] }) {
+type GV = { id: string; name: string; image_url: string | null; paid: number; now: number; diff: number; change: number | null };
+function GewinnListe({ rows, days }: { rows: GV[]; days: number }) {
   const t = useTheme();
   const router = useRouter();
-  if (!rows.length) return <Sub style={{ padding: 16 }}>Noch keine Karten mit Kaufpreis und Preisverlauf im gewählten Zeitraum.</Sub>;
+  if (!rows.length) return <Sub style={{ padding: 16 }}>Keine Karten in dieser Liste.</Sub>;
   return (
     <View style={{ paddingHorizontal: 10, paddingBottom: 6 }}>
       {rows.map((r, i) => (
@@ -65,9 +65,9 @@ function GewinnListe({ rows }: { rows: GV[] }) {
           <Thumb uri={r.image_url} w={40} />
           <View style={{ flex: 1 }}>
             <Txt bold numberOfLines={1}>{r.name}</Txt>
-            <Sub>Gewinn/Verlust: {eur(r.then - r.paid)} → {eur(r.now - r.paid)}</Sub>
+            <Sub>Gekauft {eur(r.paid)} → jetzt {eur(r.now)}{r.change != null ? ` · ${days} Tage: ${r.change >= 0 ? "+" : ""}${eur(r.change)}` : ""}</Sub>
           </View>
-          <Pill label={`${r.change >= 0 ? "+" : ""}${eur(r.change)}`} tone={r.change >= 0 ? "good" : "bad"} />
+          <Pill label={`${r.diff >= 0 ? "+" : ""}${eur(r.diff)}`} tone={r.diff >= 0 ? "good" : "bad"} />
         </Pressable>
       ))}
     </View>
@@ -102,14 +102,13 @@ export default function Start() {
           if (v) { value += v.price * i.quantity; if (v.kind === "zustand") ownPrice += 1; if (v.kind === "eigen") manual += 1; } else missing += 1;
         }
         const ch = await itemPriceChange(items.filter((i) => i.purchase_price != null), days);
-        // Gewinn/Verlust jetzt = derselbe Wert wie auf der Kartenseite (Wert minus Kaufpreis); die Veränderung kommt aus der prozentualen Marktpreisänderung im Zeitraum
-        setGv(items.filter((i) => ch.has(i.id) && vals.get(i.id)).map((i) => {
-          const c = ch.get(i.id)!;
+        // Gewinn/Verlust = derselbe Wert wie auf der Kartenseite (Wert minus Kaufpreis); die Veränderung im Zeitraum kommt aus der prozentualen Marktpreisänderung
+        setGv(items.filter((i) => i.purchase_price != null && vals.get(i.id)).map((i) => {
           const now = vals.get(i.id)!.price * i.quantity;
-          const ratio = c.now > 0 ? c.then / c.now : 1;
-          const then = now * ratio;
-          return { id: i.id, name: `${i.quantity > 1 ? `${i.quantity}× ` : ""}${cardName(i.cards)}`, image_url: i.cards.image_url, paid: Number(i.purchase_price) * i.quantity, then, now, change: now - then };
-        }).filter((r) => Math.abs(r.change) >= 0.005));
+          const c = ch.get(i.id);
+          const change = c && c.now > 0 ? now - now * (c.then / c.now) : null;
+          return { id: i.id, name: `${i.quantity > 1 ? `${i.quantity}× ` : ""}${cardName(i.cards)}`, image_url: i.cards.image_url, paid: Number(i.purchase_price) * i.quantity, now, diff: now - Number(i.purchase_price) * i.quantity, change };
+        }));
         {
           // Balken = Marktwert der Sammlung am jeweiligen Tag, Linie = Gewinn/Verlust zum Einkaufspreis. Skala: letzter Tag entspricht dem aktuellen Sammlungswert.
           const all = await fetchItems(active.id, ["owned", "sold", "traded"]);
@@ -225,10 +224,10 @@ export default function Start() {
               <MoverList rows={market} tage={days} />
             </View>
           )}
-          <AufklappZeile title="Top-Investments: Gewinner" sub={`Größter Gewinnzuwachs zum Kaufpreis, letzte ${days} Tage`} open={offen === "gewinn"} onPress={() => setOffen(offen === "gewinn" ? null : "gewinn")} />
-          {offen === "gewinn" && <GewinnListe rows={[...gv].sort((a, b) => b.change - a.change).slice(0, 10)} />}
-          <AufklappZeile title="Top-Investments: Verlierer" sub={`Größter Verlustzuwachs zum Kaufpreis, letzte ${days} Tage`} open={offen === "verlust"} onPress={() => setOffen(offen === "verlust" ? null : "verlust")} last />
-          {offen === "verlust" && <GewinnListe rows={[...gv].sort((a, b) => a.change - b.change).slice(0, 10)} />}
+          <AufklappZeile title="Top-Investments: Gewinner" sub="Karten mit dem größten Gewinn zum Kaufpreis" open={offen === "gewinn"} onPress={() => setOffen(offen === "gewinn" ? null : "gewinn")} />
+          {offen === "gewinn" && <GewinnListe days={days} rows={gv.filter((r) => r.diff > 0).sort((a, b) => b.diff - a.diff).slice(0, 10)} />}
+          <AufklappZeile title="Top-Investments: Verlierer" sub="Karten mit dem größten Verlust zum Kaufpreis" open={offen === "verlust"} onPress={() => setOffen(offen === "verlust" ? null : "verlust")} last />
+          {offen === "verlust" && <GewinnListe days={days} rows={gv.filter((r) => r.diff < 0).sort((a, b) => a.diff - b.diff).slice(0, 10)} />}
         </AufklappBox>
       </ScrollView>
     </Screen>
