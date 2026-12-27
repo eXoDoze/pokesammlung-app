@@ -179,9 +179,18 @@ export async function valuesForItems(items: Item[]) {
   return new Map(items.map((i) => [i.id, valueOf(i, prices, cond, tcg)] as const));
 }
 
+// Darf die prozentuale Änderung dieser Cardmarket-Preise auf den Kartenwert übertragen werden?
+// Cardmarket liefert bei selten verkauften Karten Ausreißer (z. B. Trend 3,00 € -> 0,02 €); als Faktor würde daraus ein Fantasiewert.
+// Deshalb nur, wenn die Preise untereinander höchstens Faktor 3 auseinanderliegen und grob zum Kartenwert passen (Faktor 5).
+export function verlaufVerlaesslich(preise: (number | null)[], kartenwert: number): preise is number[] {
+  if (!preise.length || !(kartenwert > 0) || preise.some((x) => x == null || !(x > 0))) return false;
+  const min = Math.min(...(preise as number[])), max = Math.max(...(preise as number[]));
+  return max / min <= 3 && min >= kartenwert / 5 && max <= kartenwert * 5;
+}
+
 // Verlauf der letzten Tage für die HEUTIGE Sammlung: an jedem Tag zählen dieselben Karten, neu eingetragene Karten erzeugen also keinen Sprung.
 // Ausgangspunkt ist der heutige Wert je Karte (wie auf der Kartenseite), zurückgerechnet mit der prozentualen Änderung des Cardmarket-Preises (Ø 7 Tage).
-// Karten ohne Preis an allen gezeigten Tagen, bewertete Karten und von Hand gesetzte Werte zählen durchgehend mit dem heutigen Wert.
+// Karten ohne verlässlichen Preis an allen gezeigten Tagen (siehe verlaufVerlaesslich), bewertete Karten und von Hand gesetzte Werte zählen durchgehend mit dem heutigen Wert.
 // Dadurch entspricht der letzte Tag genau Sammlungswert und Gewinn/Verlust der Startseite.
 export type HistDay = { date: string; value: number; profit: number };
 export async function collectionHistory(items: Item[], vals: Map<string, Value>, days = 14, last = 7): Promise<HistDay[]> {
@@ -218,7 +227,7 @@ export async function collectionHistory(items: Item[], vals: Map<string, Value>,
     const m = px.get(pidOf.get(i.id) ?? -1);
     const row = shown.map((d) => { const x = m?.get(d); return x ? (i.finish === "reverse_holo" ? x.f : x.n) : null; });
     const end = row[row.length - 1];
-    const ok = end != null && end > 0 && row.every((x) => x != null);
+    const ok = v != null && verlaufVerlaesslich(row, v.price);
     // Gleiche Regel wie die Kachel "Gewinn/Verlust": Wert der Karten mit bekannten Kosten minus eingetragene Kaufpreise
     const known = i.purchase_price != null || i.self_pulled || i.gifted;
     const cost = (i.purchase_price ?? 0) * i.quantity;

@@ -5,7 +5,7 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native"
 import { AufklappBox, AufklappZeile } from "../../components/Aufklapp";
 import { CardTags } from "../../components/CardTags";
 import { Empty, H, Panel, Pill, Screen, Segmented, Stat, Sub, Thumb, Txt } from "../../components/ui";
-import { HistDay, collectionHistory, fetchItems, itemPriceChange, valuesForItems } from "../../lib/data";
+import { HistDay, collectionHistory, fetchItems, itemPriceChange, valuesForItems, verlaufVerlaesslich } from "../../lib/data";
 import { bereinigeName, cardName, cardTags, eur, isoToDe, pct } from "../../lib/labels";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
@@ -107,7 +107,7 @@ export default function Start() {
         setGv(items.filter((i) => i.purchase_price != null && vals.get(i.id)).map((i) => {
           const now = vals.get(i.id)!.price * i.quantity;
           const c = ch.get(i.id);
-          const change = c && c.now > 0 ? now - now * (c.then / c.now) : null;
+          const change = c && verlaufVerlaesslich([c.then, c.now], now) ? now - now * (c.then / c.now) : null;
           return { id: i.id, name: `${i.quantity > 1 ? `${i.quantity}× ` : ""}${cardName(i.cards)}`, image_url: i.cards.image_url, paid: Number(i.purchase_price) * i.quantity, now, diff: now - Number(i.purchase_price) * i.quantity, change };
         }));
         // Balken = Wert der heutigen Sammlung, Linie = Gewinn/Verlust; an allen Tagen dieselben Karten
@@ -129,10 +129,14 @@ export default function Start() {
   const diffAll = sum ? sum.value - sum.invested : 0;
   const diff = sum ? sum.pricedValue - sum.invested : 0;
 
-  const lo = hist.length ? Math.min(...hist.map((h) => h.value)) : 0;
-  const hi = hist.length ? Math.max(...hist.map((h) => h.value)) : 0;
-  const pLo = hist.length ? Math.min(...hist.map((h) => h.profit)) : 0;
-  const pHi = hist.length ? Math.max(...hist.map((h) => h.profit)) : 0;
+  // Skala: zeigt mindestens 10 % Spannweite, damit kleine Schwankungen nicht wie ein Absturz aussehen
+  const skala = (werte: number[]) => {
+    if (!werte.length) return { lo: 0, hi: 0 };
+    const min = Math.min(...werte), max = Math.max(...werte), fehlt = Math.max(0, Math.abs(max) * 0.1 - (max - min)) / 2;
+    return { lo: min - fehlt, hi: max + fehlt };
+  };
+  const { lo, hi } = skala(hist.map((h) => h.value));
+  const { lo: pLo, hi: pHi } = skala(hist.map((h) => h.profit));
   const lineY = (v: number) => (pHi === pLo ? 28 : 56 - ((v - pLo) / (pHi - pLo)) * 48);
   const GAP = 3;
   const barH = (v: number) => 10 + (hi === lo ? 28 : ((v - lo) / (hi - lo)) * 44);
