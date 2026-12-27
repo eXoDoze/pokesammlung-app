@@ -98,7 +98,7 @@ export default function Bestand() {
   const noBinderCount = useMemo(() => items.filter((i) => !i.zum_verkauf && !inBinders.get(i.id)?.size).length, [items, inBinders]);
 
   const sum = useMemo(() => {
-    let cnt = 0, value = 0, gain = 0, gainN = 0;
+    let cnt = 0, value = 0, gain = 0, gainN = 0, plan = 0, planN = 0;
     for (const i of list) {
       cnt += i.quantity;
       if (view === "closed") {
@@ -110,8 +110,9 @@ export default function Bestand() {
         continue;
       }
       const v = vals.get(i.id); if (v) value += v.price * i.quantity;
+      if (i.zum_verkauf && i.verkaufspreis_geplant != null) { plan += i.verkaufspreis_geplant * i.quantity; planN += i.quantity; }
     }
-    return { cnt, value, gain, gainN };
+    return { cnt, value, gain, gainN, plan, planN };
   }, [list, vals, view]);
 
   return (
@@ -147,6 +148,12 @@ export default function Bestand() {
           <Sub>{sum.cnt} Karten · {list.length} Einträge{view === "closed" ? " · Erlös" : ""}</Sub>
           <Text style={{ color: t.text, fontWeight: "800", fontSize: 13 }}>{eur(sum.value)}</Text>
         </View>
+        {view === "owned" && priceFilter === "verkauf" && sum.planN > 0 && (
+          <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 4 }}>
+            <Sub>Geplanter Erlös ({sum.planN} Karten mit Verkaufspreis)</Sub>
+            <Text style={{ color: t.text, fontWeight: "800", fontSize: 13 }}>{eur(sum.plan)}</Text>
+          </View>
+        )}
         {view === "closed" && sum.gainN > 0 && (
           <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 4 }}>
             <Sub>Gewinn/Verlust ({sum.gainN} Karten mit bekanntem Einkaufspreis)</Sub>
@@ -202,7 +209,7 @@ export default function Bestand() {
                     {levels[i.card_id] ? <Pill label={`Lv.${levels[i.card_id]}`} /> : null}
                     {i.self_pulled ? <Pill icon={BOOSTER_ICON} label="selbst gezogen" tone="good" /> : null}
                     {i.gifted ? <Pill label="🎁 geschenkt" tone="good" /> : null}
-                    {i.zum_verkauf && view === "owned" ? <Pill label="🏷️ Zum Verkauf" tone="accent" /> : null}
+                    {i.zum_verkauf && view === "owned" ? <Pill label={`🏷️ Zum Verkauf${i.verkaufspreis_geplant != null ? ` · ${eur(i.verkaufspreis_geplant)}` : ""}`} tone="accent" /> : null}
                     {i.is_first_edition ? <Pill label="1st Edition" tone="accent" /> : null}
                     {i.is_shadowless ? <Pill label="Shadowless" /> : null}
                     {view === "owned" && binders.length > 0 && !i.zum_verkauf && !inBinders.get(i.id)?.size ? <Pill label="in keinem Binder" /> : null}

@@ -34,6 +34,7 @@ export default function ItemScreen() {
   const [openFehler, setOpenFehler] = useState(false);
   const [openEdit, setOpenEdit] = useState(false);
   const [preisEdit, setPreisEdit] = useState<string | null>(null);
+  const [planEdit, setPlanEdit] = useState<string | null>(null);
   const [openBinder, setOpenBinder] = useState(false);
   const [openPreise, setOpenPreise] = useState(false);
   const { collections } = useApp();
@@ -125,6 +126,7 @@ export default function ItemScreen() {
     const { error } = await supabase.from("collection_items").update({ zum_verkauf: neu }).eq("id", item.id);
     if (error) { Alert.alert("Fehler", error.message); return; }
     setItem({ ...item, zum_verkauf: neu });
+    setPlanEdit(neu && item.verkaufspreis_geplant == null ? "" : null); // beim Vormerken gleich nach dem Preis fragen
   };
   const otherCols = collections.filter((c) => c.id !== item.collection_id);
   const moveTo = (c: { id: string; name: string }) =>
@@ -220,6 +222,35 @@ export default function ItemScreen() {
               </View>
             </View>
           )}
+          {item.zum_verkauf && !isWish && !isClosed && (() => {
+            const plan = item.verkaufspreis_geplant ?? null;
+            const kosten = item.self_pulled || item.gifted ? 0 : item.purchase_price;
+            const g = plan != null && kosten != null ? (plan - kosten) * item.quantity : null;
+            return (
+              <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+                <Pressable style={{ flex: 1 }} onPress={() => setPlanEdit(plan != null ? String(plan).replace(".", ",") : "")}>
+                  <Stat label="🏷️ Geplanter Verkaufspreis ✎" value={plan != null ? eur(plan) : "eintragen"} />
+                </Pressable>
+                <Stat label="Gewinn / Verlust bei Verkauf" value={g == null ? "–" : `${g >= 0 ? "+" : "−"}${eur(Math.abs(g))}`} />
+              </View>
+            );
+          })()}
+          {planEdit !== null && (
+            <View style={{ marginTop: 8 }}>
+              <Field label="Geplanter Verkaufspreis pro Stück (€), leer = keiner" value={planEdit} onChangeText={setPlanEdit} keyboardType="decimal-pad" placeholder="z. B. 12,50" />
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <View style={{ flex: 1 }}><Btn title="Speichern" onPress={async () => {
+                  const n = planEdit.trim() === "" ? null : Number(planEdit.replace(",", "."));
+                  if (n != null && (!isFinite(n) || n < 0)) { Alert.alert("Preis ungültig", "Bitte eine Zahl eingeben, z. B. 12,50"); return; }
+                  const { error } = await supabase.from("collection_items").update({ verkaufspreis_geplant: n }).eq("id", item.id);
+                  if (error) { Alert.alert("Fehler", error.message); return; }
+                  setItem({ ...item, verkaufspreis_geplant: n });
+                  setPlanEdit(null);
+                }} /></View>
+                <View style={{ flex: 1 }}><Btn kind="ghost" title="Abbrechen" onPress={() => setPlanEdit(null)} /></View>
+              </View>
+            </View>
+          )}
           {val?.kind === "markt" && val.scope !== "TCGplayer" && !item.is_graded && !rev ? <Sub style={{ marginTop: 6 }}>Der Preis für „{conditionLabel(item.condition)}" wird beim nächsten Preis-Update ergänzt. Bis dahin gilt der Cardmarket-Durchschnitt (Ø 7 Tage) über alle Zustände.</Sub> : null}
           {(trend != null || low != null) && (
             <Sub style={{ marginTop: 8, fontSize: 12 }}>
@@ -253,7 +284,7 @@ export default function ItemScreen() {
           </Panel>
         ) : null}
         <AufklappBox>
-          <AufklappZeile title={isWish ? "Zustand und Kaufpreis eintragen" : "Eintrag bearbeiten"} sub="Version, Zustand, Anzahl, Herkunft, Kaufpreis, Notiz" open={openEdit} onPress={() => setOpenEdit((x) => !x)} />
+          <AufklappZeile title={isWish ? "Zustand und Kaufpreis eintragen" : "Eintrag bearbeiten"} sub="Version, Zustand, Anzahl, Herkunft, Kaufpreis, Verkaufspreis, Notiz" open={openEdit} onPress={() => setOpenEdit((x) => !x)} />
           {openEdit && (
             <View style={{ padding: 16 }}>
               {isWish && <Sub>Diese Karte steht auf deiner Wunschliste. Mit „In Sammlung übernehmen“ wandert sie samt Zustand, Kaufpreis und Datum in deine Sammlung.</Sub>}
@@ -278,7 +309,7 @@ export default function ItemScreen() {
           {openFehler && <FehlerMelden cardId={item.card_id} variantId={v?.id ?? null} itemId={item.id} />}
         </AufklappBox>
         <View style={{ height: 14 }} />
-        {isWish || isClosed || closing ? null : <Btn title="Verkauft / getauscht …" onPress={() => setClosing(true)} />}
+        {isWish || isClosed || closing ? null : <Btn title="Verkauft / getauscht …" onPress={() => { if (!price && item.zum_verkauf && item.verkaufspreis_geplant != null) setPrice(String(item.verkaufspreis_geplant).replace(".", ",")); setClosing(true); }} />}
         {isWish || isClosed || closing ? null : <Btn kind="ghost" title={item.zum_verkauf ? "Nicht mehr zum Verkauf" : "🏷️ Zum Verkauf vormerken"} onPress={verkaufUmschalten} />}
         {otherCols.length > 0 && !closing && (moving
           ? <Panel>

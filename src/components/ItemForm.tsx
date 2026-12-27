@@ -9,7 +9,7 @@ export type FormValues = {
   stamp: string | null; language: string; condition: string; is_graded: boolean;
   grading_company: string | null; grade: number | null; quantity: number;
   purchase_price: number | null; purchased_at: string | null; notes: string | null;
-  manual_value: number | null; prefer_manual?: boolean; self_pulled?: boolean; gifted?: boolean; zum_verkauf?: boolean;
+  manual_value: number | null; prefer_manual?: boolean; self_pulled?: boolean; gifted?: boolean; zum_verkauf?: boolean; verkaufspreis_geplant?: number | null;
 };
 
 const num = (s: string) => { const n = Number(s.replace(",", ".")); return s.trim() === "" || !Number.isFinite(n) ? null : n; };
@@ -42,6 +42,7 @@ export function ItemForm({ variants, initial, onSave, saveLabel, lockVariant, de
   const [manual, setManual] = useState(initial?.manual_value != null ? String(initial.manual_value) : "");
   const [date, setDate] = useState(isoToDe(initial?.purchased_at));
   const [verkauf, setVerkauf] = useState(!!initial?.zum_verkauf);
+  const [plan, setPlan] = useState(initial?.verkaufspreis_geplant != null ? String(initial.verkaufspreis_geplant).replace(".", ",") : "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -55,6 +56,8 @@ export function ItemForm({ variants, initial, onSave, saveLabel, lockVariant, de
     if (graded && company === "Andere" && !otherCompany.trim()) return setErr("Bitte den Namen der Grading-Firma eintragen.");
     const dateIso = date.trim() ? deToIso(date) : null;
     if (date.trim() && !dateIso) return setErr("Datum bitte als TT.MM.JJJJ eingeben (z. B. 19.11.2026).");
+    const p = num(plan);
+    if (verkauf && plan.trim() && (p == null || p < 0)) return setErr("Geplanter Verkaufspreis: bitte eine Zahl eingeben, z. B. 12,50.");
     setErr(""); setBusy(true);
     try {
       // Variante passend zur gewählten Foil-Art: die gewählte, sonst die erste mit gleicher Art, sonst keine (Preis kommt dann über die Art)
@@ -67,7 +70,7 @@ export function ItemForm({ variants, initial, onSave, saveLabel, lockVariant, de
         stamp: stamp.trim() || null,
         language: lang, condition: graded ? "MT" : cond, is_graded: graded,
         grading_company: graded ? (company === "Andere" ? otherCompany.trim() : company) : null, grade: graded ? g : null,
-        quantity: q, self_pulled: herkunft === "gezogen", gifted: herkunft === "geschenkt", purchase_price: pulled ? null : num(price), purchased_at: dateIso, notes: notes.trim() || null, manual_value: num(manual), prefer_manual: num(manual) != null, zum_verkauf: verkauf,
+        quantity: q, self_pulled: herkunft === "gezogen", gifted: herkunft === "geschenkt", purchase_price: pulled ? null : num(price), purchased_at: dateIso, notes: notes.trim() || null, manual_value: num(manual), prefer_manual: num(manual) != null, zum_verkauf: verkauf, verkaufspreis_geplant: num(plan),
       });
     } catch (e: any) { setErr(e.message ?? "Fehler beim Speichern"); }
     setBusy(false);
@@ -135,6 +138,7 @@ export function ItemForm({ variants, initial, onSave, saveLabel, lockVariant, de
         <Chip label="Behalten" on={!verkauf} onPress={() => setVerkauf(false)} />
         <Chip label="🏷️ Zum Verkauf" on={verkauf} onPress={() => setVerkauf(true)} />
       </Row>
+      {verkauf && <Field label="Geplanter Verkaufspreis pro Stück (€)" value={plan} onChangeText={setPlan} keyboardType="decimal-pad" placeholder="optional, z. B. dein Cardmarket-Angebot" />}
       <Field label="Notiz" value={notes} onChangeText={setNotes} placeholder="optional" />
       {!!err && <Sub style={{ color: "#b91c1c", marginBottom: 8 }}>{err}</Sub>}
       <Btn title={saveLabel} onPress={submit} busy={busy} />

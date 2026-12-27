@@ -15,6 +15,7 @@ export type Item = {
   grade: number | null; quantity: number; purchase_price: number | null;
   purchased_at: string | null; notes: string | null; manual_value: number | null; prefer_manual?: boolean; self_pulled?: boolean; gifted?: boolean;
   zum_verkauf?: boolean; // liegt nur zum Verkauf bereit, zählt weiter zum Bestand
+  verkaufspreis_geplant?: number | null; // geplanter Verkaufspreis pro Stück (z. B. Cardmarket-Angebot)
   created_at?: string; status?: string; closed_at?: string | null; sold_price?: number | null; closed_note?: string | null;
   cards: {
     id: string; name_en: string | null; name_de: string | null; name_ja: string | null; name_ko?: string | null; name_zh?: string | null;
