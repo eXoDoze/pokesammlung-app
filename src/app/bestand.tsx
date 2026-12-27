@@ -10,7 +10,7 @@ import { supabase } from "../lib/supabase";
 import { Binder, fetchBinders } from "../lib/binder";
 
 export default function Bestand() {
-  const params = useLocalSearchParams<{ view?: string }>();
+  const params = useLocalSearchParams<{ view?: string; filter?: string }>();
   const { active } = useApp();
   const router = useRouter();
   const t = useTheme();
@@ -19,7 +19,7 @@ export default function Bestand() {
   const [levels, setLevels] = useState<Record<string, string>>({});
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
-  const [priceFilter, setPriceFilter] = useState<"alle" | "ohne_zustand" | "ohne_kauf">("alle");
+  const [priceFilter, setPriceFilter] = useState<"alle" | "ohne_zustand" | "ohne_kauf" | "verkauf">(params.filter === "verkauf" ? "verkauf" : "alle");
   const [binderFilter, setBinderFilter] = useState<string>("alle"); // alle | keiner | irgendeiner | <Binder-ID>
   const [binders, setBinders] = useState<Binder[]>([]);
   const [inBinders, setInBinders] = useState<Map<string, Set<string>>>(new Map()); // Sammlungseintrag -> Binder-IDs
@@ -66,6 +66,7 @@ export default function Bestand() {
       if (view === "owned" && priceFilter !== "alle") {
         const v = vals.get(i.id);
         if (priceFilter === "ohne_zustand" && v?.kind === "zustand") return false;
+        if (priceFilter === "verkauf" && !i.zum_verkauf) return false;
         if (priceFilter === "ohne_kauf" && (i.purchase_price != null || i.self_pulled || i.gifted)) return false;
       }
       if (view === "owned" && binderFilter !== "alle") {
@@ -93,6 +94,7 @@ export default function Bestand() {
   const noPriceCount = useMemo(() => items.filter((i) => vals.get(i.id)?.kind !== "zustand").length, [items, vals]);
   const noPurchaseCount = useMemo(() => items.filter((i) => i.purchase_price == null && !i.self_pulled && !i.gifted).length, [items]);
 
+  const verkaufCount = useMemo(() => items.filter((i) => i.zum_verkauf).length, [items]);
   const noBinderCount = useMemo(() => items.filter((i) => !inBinders.get(i.id)?.size).length, [items, inBinders]);
 
   const sum = useMemo(() => {
@@ -124,6 +126,7 @@ export default function Bestand() {
         {view === "owned" && (
           <Row>
             <Chip label="Alle" on={priceFilter === "alle"} onPress={() => setPriceFilter("alle")} />
+            <Chip label={`🏷️ Zum Verkauf (${verkaufCount})`} on={priceFilter === "verkauf"} onPress={() => setPriceFilter("verkauf")} />
             <Chip label={`Ohne Zustandspreise (${noPriceCount})`} on={priceFilter === "ohne_zustand"} onPress={() => setPriceFilter("ohne_zustand")} />
             <Chip label={`Ohne Kaufpreis (${noPurchaseCount})`} on={priceFilter === "ohne_kauf"} onPress={() => setPriceFilter("ohne_kauf")} />
           </Row>
@@ -173,6 +176,9 @@ export default function Bestand() {
                       <Text style={{ color: t.accentText, fontSize: 11, fontWeight: "800" }}>{i.quantity}×</Text>
                     </View>
                   )}
+                  {i.zum_verkauf && view === "owned" && (
+                    <View style={{ position: "absolute", top: 4, right: 4, backgroundColor: "rgba(11,8,32,0.85)", borderRadius: 8, paddingHorizontal: 5, paddingVertical: 2 }}><Text style={{ fontSize: 12 }}>🏷️</Text></View>
+                  )}
                   <View style={{ position: "absolute", bottom: 4, right: 4, backgroundColor: "rgba(11,8,32,0.85)", borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }}>
                     <Text style={{ color: t.text, fontSize: 11, fontWeight: "800" }}>{i.status === "sold" ? (i.sold_price != null ? eur(i.sold_price * i.quantity) : "–") : v ? eur(v.price * i.quantity) : "–"}</Text>
                   </View>
@@ -196,6 +202,7 @@ export default function Bestand() {
                     {levels[i.card_id] ? <Pill label={`Lv.${levels[i.card_id]}`} /> : null}
                     {i.self_pulled ? <Pill icon={BOOSTER_ICON} label="selbst gezogen" tone="good" /> : null}
                     {i.gifted ? <Pill label="🎁 geschenkt" tone="good" /> : null}
+                    {i.zum_verkauf && view === "owned" ? <Pill label="🏷️ Zum Verkauf" tone="accent" /> : null}
                     {i.is_first_edition ? <Pill label="1st Edition" tone="accent" /> : null}
                     {i.is_shadowless ? <Pill label="Shadowless" /> : null}
                     {view === "owned" && binders.length > 0 && !inBinders.get(i.id)?.size ? <Pill label="in keinem Binder" /> : null}

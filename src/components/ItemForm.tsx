@@ -9,7 +9,7 @@ export type FormValues = {
   stamp: string | null; language: string; condition: string; is_graded: boolean;
   grading_company: string | null; grade: number | null; quantity: number;
   purchase_price: number | null; purchased_at: string | null; notes: string | null;
-  manual_value: number | null; prefer_manual?: boolean; self_pulled?: boolean; gifted?: boolean;
+  manual_value: number | null; prefer_manual?: boolean; self_pulled?: boolean; gifted?: boolean; zum_verkauf?: boolean;
 };
 
 const num = (s: string) => { const n = Number(s.replace(",", ".")); return s.trim() === "" || !Number.isFinite(n) ? null : n; };
@@ -41,6 +41,7 @@ export function ItemForm({ variants, initial, onSave, saveLabel, lockVariant, de
   const [price, setPrice] = useState(initial?.purchase_price != null ? String(initial.purchase_price) : "");
   const [manual, setManual] = useState(initial?.manual_value != null ? String(initial.manual_value) : "");
   const [date, setDate] = useState(isoToDe(initial?.purchased_at));
+  const [verkauf, setVerkauf] = useState(!!initial?.zum_verkauf);
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -66,7 +67,7 @@ export function ItemForm({ variants, initial, onSave, saveLabel, lockVariant, de
         stamp: stamp.trim() || null,
         language: lang, condition: graded ? "MT" : cond, is_graded: graded,
         grading_company: graded ? (company === "Andere" ? otherCompany.trim() : company) : null, grade: graded ? g : null,
-        quantity: q, self_pulled: herkunft === "gezogen", gifted: herkunft === "geschenkt", purchase_price: pulled ? null : num(price), purchased_at: dateIso, notes: notes.trim() || null, manual_value: num(manual), prefer_manual: num(manual) != null,
+        quantity: q, self_pulled: herkunft === "gezogen", gifted: herkunft === "geschenkt", purchase_price: pulled ? null : num(price), purchased_at: dateIso, notes: notes.trim() || null, manual_value: num(manual), prefer_manual: num(manual) != null, zum_verkauf: verkauf,
       });
     } catch (e: any) { setErr(e.message ?? "Fehler beim Speichern"); }
     setBusy(false);
@@ -129,6 +130,11 @@ export function ItemForm({ variants, initial, onSave, saveLabel, lockVariant, de
       {!pulled && <Field label="Kaufpreis pro Stück (€)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="optional" />}
       <Field label="Eigener Wert pro Stück (€)" value={manual} onChangeText={setManual} keyboardType="decimal-pad" placeholder="optional – hat immer Vorrang vor Cardmarket" />
       <Field label={herkunft === "gezogen" ? "Gezogen am (TT.MM.JJJJ)" : herkunft === "geschenkt" ? "Geschenkt am (TT.MM.JJJJ)" : "Kaufdatum (TT.MM.JJJJ)"} value={date} onChangeText={setDate} placeholder="optional" />
+      <Sub>Wofür ist die Karte?</Sub>
+      <Row>
+        <Chip label="Behalten" on={!verkauf} onPress={() => setVerkauf(false)} />
+        <Chip label="🏷️ Zum Verkauf" on={verkauf} onPress={() => setVerkauf(true)} />
+      </Row>
       <Field label="Notiz" value={notes} onChangeText={setNotes} placeholder="optional" />
       {!!err && <Sub style={{ color: "#b91c1c", marginBottom: 8 }}>{err}</Sub>}
       <Btn title={saveLabel} onPress={submit} busy={busy} />

@@ -25,13 +25,13 @@ export default function Mehr() {
   };
 
   const [expBusy, setExpBusy] = useState(false);
-  const [expKind, setExpKind] = useState<"owned" | "wishlist" | "closed">("owned");
+  const [expKind, setExpKind] = useState<"owned" | "verkauf" | "wishlist" | "closed">("owned");
   const exportCsv = async () => {
     if (!active) return;
     setExpBusy(true);
     try {
-      const statuses = expKind === "owned" ? ["owned"] : expKind === "wishlist" ? ["wishlist"] : ["sold", "traded"];
-      const { csv, rows } = await buildCollectionCsv(active.id, statuses);
+      const statuses = expKind === "owned" || expKind === "verkauf" ? ["owned"] : expKind === "wishlist" ? ["wishlist"] : ["sold", "traded"];
+      const { csv, rows } = await buildCollectionCsv(active.id, statuses, expKind === "verkauf");
       if (!rows) { Alert.alert("Export", "In dieser Auswahl gibt es keine Einträge."); return; }
       // Als Text teilen: z. B. an Drive, Notizen, E-Mail oder Dateien-App senden und dort als .csv speichern
       await Share.share({ title: `${active.name}.csv`, message: csv });
@@ -99,7 +99,7 @@ export default function Mehr() {
         </Sub>
         <H>Export</H>
         <Sub>Exportiert die gewählte Sammlung „{active?.name ?? "–"}“ als CSV-Tabelle (Name, Sprache, Set, Nummer, Zustand, Menge, Marktwert, Cardmarket- und eBay-Link, Bild-URL, Einkaufspreis, Notiz u. a.), z. B. zum Einstellen bei Cardmarket oder eBay. Die Datei teilst du über das Android-Menü, etwa an Google Drive, E-Mail oder Notizen.</Sub>
-        <Row><Chip label="Sammlung" on={expKind === "owned"} onPress={() => setExpKind("owned")} /><Chip label="Wunschliste" on={expKind === "wishlist"} onPress={() => setExpKind("wishlist")} /><Chip label="Verkauft & getauscht" on={expKind === "closed"} onPress={() => setExpKind("closed")} /></Row>
+        <Row><Chip label="Sammlung" on={expKind === "owned"} onPress={() => setExpKind("owned")} /><Chip label="🏷️ Zum Verkauf" on={expKind === "verkauf"} onPress={() => setExpKind("verkauf")} /><Chip label="Wunschliste" on={expKind === "wishlist"} onPress={() => setExpKind("wishlist")} /><Chip label="Verkauft & getauscht" on={expKind === "closed"} onPress={() => setExpKind("closed")} /></Row>
         <Btn title="Als CSV exportieren" kind="ghost" onPress={exportCsv} busy={expBusy} disabled={!active} />
         <H>Binder</H>
         <Sub>Beim Seitenwechsel im Binder (3×3 / 4×3) wie ein Buch umblättern.</Sub>

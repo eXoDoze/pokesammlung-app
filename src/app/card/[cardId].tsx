@@ -254,7 +254,7 @@ export default function CardScreen() {
               {mine.map(({ item: it, value }) => (
                 <Pressable key={it.id} onPress={() => router.push(`/item/${it.id}`)} style={{ paddingVertical: 8 }}>
                   <Txt bold>{it.quantity > 1 ? `${it.quantity}× ` : ""}{FINISH_LABEL[it.finish] ?? it.finish}{stampLabel(it.stamp) ? ` · ${stampLabel(it.stamp)}` : ""} · {it.is_graded ? `${it.grading_company} ${it.grade}` : it.condition} · {it.language.toUpperCase()}</Txt>
-                  <Sub>{value ? `${eur(value.price)} pro Karte` : "kein Preis"} · Eintrag öffnen ›</Sub>
+                  <Sub>{it.zum_verkauf ? "🏷️ Zum Verkauf · " : ""}{value ? `${eur(value.price)} pro Karte` : "kein Preis"} · Eintrag öffnen ›</Sub>
                 </Pressable>
               ))}
             </Panel>

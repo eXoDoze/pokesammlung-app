@@ -77,7 +77,7 @@ function GewinnListe({ rows, days }: { rows: GV[]; days: number }) {
 export default function Start() {
   const { active } = useApp();
   const [days, setDays] = useState(7);
-  const [sum, setSum] = useState<{ count: number; invested: number; value: number; pricedValue: number; missing: number; own: number; manual: number } | null>(null);
+  const [sum, setSum] = useState<{ count: number; invested: number; value: number; pricedValue: number; missing: number; own: number; manual: number; verkaufN: number; verkaufWert: number } | null>(null);
   const [market, setMarket] = useState<Mover[]>([]);
   const [own, setOwn] = useState<Mover[]>([]);
   const [busy, setBusy] = useState(false);
@@ -93,15 +93,16 @@ export default function Start() {
       if (active) {
         const items = await fetchItems(active.id);
         const vals = await valuesForItems(items);
-        let invested = 0, pricedValue = 0, value = 0, missing = 0, count = 0, ownPrice = 0, manual = 0;
+        let invested = 0, pricedValue = 0, value = 0, missing = 0, count = 0, ownPrice = 0, manual = 0, verkaufN = 0, verkaufWert = 0;
         for (const i of items) {
           count += i.quantity;
+          if (i.zum_verkauf) { verkaufN += i.quantity; verkaufWert += (vals.get(i.id)?.price ?? 0) * i.quantity; }
           if (i.purchase_price != null) invested += i.purchase_price * i.quantity;
           const v = vals.get(i.id);
           if (v && (i.purchase_price != null || i.self_pulled || i.gifted)) pricedValue += v.price * i.quantity;
           if (v) { value += v.price * i.quantity; if (v.kind === "zustand") ownPrice += 1; if (v.kind === "eigen") manual += 1; } else missing += 1;
         }
-        setSum({ count, invested, pricedValue, value, missing, own: ownPrice, manual });
+        setSum({ count, invested, pricedValue, value, missing, own: ownPrice, manual, verkaufN, verkaufWert });
         const ch = await itemPriceChange(items.filter((i) => i.purchase_price != null), days);
         // Gewinn/Verlust = derselbe Wert wie auf der Kartenseite (Wert minus Kaufpreis); die Veränderung im Zeitraum kommt aus der prozentualen Marktpreisänderung
         setGv(items.filter((i) => i.purchase_price != null && vals.get(i.id)).map((i) => {
@@ -191,6 +192,11 @@ export default function Start() {
                 <Stat label="Gewinn/Verlust ›" value={eur(diff)} color={diff >= 0 ? t.good : t.bad} />
               </Pressable>
             </View>
+            {sum.verkaufN > 0 && (
+              <Pressable onPress={() => router.push("/bestand?filter=verkauf" as any)} style={{ marginTop: 10 }}>
+                <Sub>🏷️ Zum Verkauf: {sum.verkaufN} {sum.verkaufN === 1 ? "Karte" : "Karten"}, {eur(sum.verkaufWert)} (im Sammlungswert enthalten) ›</Sub>
+              </Pressable>
+            )}
             <Sub style={{ marginTop: 10 }}>
               {sum.own} Einträge mit Zustandspreis, übrige mit Marktwert (Cardmarket-Trend).
               {sum.manual > 0 ? ` ${sum.manual} mit selbst gesetztem Wert.` : ""}{sum.missing > 0 ? ` ${sum.missing} ohne Preis, nicht in der Summe.` : ""}

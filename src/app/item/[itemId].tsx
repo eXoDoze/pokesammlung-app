@@ -110,7 +110,7 @@ export default function ItemScreen() {
     const dateIso = deToIso(date);
     if (!dateIso) { Alert.alert("Datum ungültig", "Format: TT.MM.JJJJ (z. B. 19.11.2026)"); return; }
     const { error } = await supabase.from("collection_items").update({
-      status: closeKind, closed_at: dateIso, sold_price: closeKind === "sold" ? p : null, closed_note: note.trim() || null,
+      status: closeKind, closed_at: dateIso, sold_price: closeKind === "sold" ? p : null, closed_note: note.trim() || null, zum_verkauf: false,
     }).eq("id", item.id);
     if (error) { Alert.alert("Fehler", error.message); return; }
     router.back();
@@ -119,6 +119,12 @@ export default function ItemScreen() {
     const { error } = await supabase.from("collection_items").update({ status: "owned", closed_at: null, sold_price: null, closed_note: null }).eq("id", item.id);
     if (error) { Alert.alert("Fehler", error.message); return; }
     router.back();
+  };
+  const verkaufUmschalten = async () => {
+    const neu = !item.zum_verkauf;
+    const { error } = await supabase.from("collection_items").update({ zum_verkauf: neu }).eq("id", item.id);
+    if (error) { Alert.alert("Fehler", error.message); return; }
+    setItem({ ...item, zum_verkauf: neu });
   };
   const otherCols = collections.filter((c) => c.id !== item.collection_id);
   const moveTo = (c: { id: string; name: string }) =>
@@ -164,6 +170,7 @@ export default function ItemScreen() {
           {rarity && rarity !== "None" ? <Pill label={rarity} /> : null}
           {item.self_pulled ? <Pill icon={BOOSTER_ICON} label="selbst gezogen" tone="good" /> : null}
           {item.gifted ? <Pill label="🎁 geschenkt" tone="good" /> : null}
+          {item.zum_verkauf && !isClosed && !isWish ? <Pill label="🏷️ Zum Verkauf" tone="accent" /> : null}
           <CardTags card={{ name_en: item.cards.name_en, rarity }} />
         </View>
 
@@ -272,6 +279,7 @@ export default function ItemScreen() {
         </AufklappBox>
         <View style={{ height: 14 }} />
         {isWish || isClosed || closing ? null : <Btn title="Verkauft / getauscht …" onPress={() => setClosing(true)} />}
+        {isWish || isClosed || closing ? null : <Btn kind="ghost" title={item.zum_verkauf ? "Nicht mehr zum Verkauf" : "🏷️ Zum Verkauf vormerken"} onPress={verkaufUmschalten} />}
         {otherCols.length > 0 && !closing && (moving
           ? <Panel>
               <H>In welche Sammlung verschieben?</H>
