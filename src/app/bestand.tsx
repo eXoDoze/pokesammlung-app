@@ -71,7 +71,7 @@ export default function Bestand() {
       }
       if (view === "owned" && binderFilter !== "alle") {
         const b = inBinders.get(i.id);
-        if (binderFilter === "keiner" && b?.size) return false;
+        if (binderFilter === "keiner" && (b?.size || i.zum_verkauf)) return false; // Verkaufskarten kommen nie in einen Binder
         if (binderFilter === "irgendeiner" && !b?.size) return false;
         if (binderFilter !== "keiner" && binderFilter !== "irgendeiner" && !b?.has(binderFilter)) return false;
       }
@@ -95,7 +95,7 @@ export default function Bestand() {
   const noPurchaseCount = useMemo(() => items.filter((i) => i.purchase_price == null && !i.self_pulled && !i.gifted).length, [items]);
 
   const verkaufCount = useMemo(() => items.filter((i) => i.zum_verkauf).length, [items]);
-  const noBinderCount = useMemo(() => items.filter((i) => !inBinders.get(i.id)?.size).length, [items, inBinders]);
+  const noBinderCount = useMemo(() => items.filter((i) => !i.zum_verkauf && !inBinders.get(i.id)?.size).length, [items, inBinders]);
 
   const sum = useMemo(() => {
     let cnt = 0, value = 0, gain = 0, gainN = 0;
@@ -205,7 +205,7 @@ export default function Bestand() {
                     {i.zum_verkauf && view === "owned" ? <Pill label="🏷️ Zum Verkauf" tone="accent" /> : null}
                     {i.is_first_edition ? <Pill label="1st Edition" tone="accent" /> : null}
                     {i.is_shadowless ? <Pill label="Shadowless" /> : null}
-                    {view === "owned" && binders.length > 0 && !inBinders.get(i.id)?.size ? <Pill label="in keinem Binder" /> : null}
+                    {view === "owned" && binders.length > 0 && !i.zum_verkauf && !inBinders.get(i.id)?.size ? <Pill label="in keinem Binder" /> : null}
                     {stampLabel(i.stamp) ? <Pill label={stampLabel(i.stamp)} /> : null}
                   </View>
                 </View>

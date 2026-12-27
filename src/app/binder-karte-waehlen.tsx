@@ -63,7 +63,7 @@ export default function BinderKarteWaehlen() {
         for (const id of ids) {
           for (let from = 0; ; from += 1000) {
             const { data, error } = await supabase.from("collection_items").select(PICK_SELECT)
-              .eq("collection_id", id).eq("status", "owned").order("created_at", { ascending: false }).range(from, from + 999);
+              .eq("collection_id", id).eq("status", "owned").eq("zum_verkauf", false).order("created_at", { ascending: false }).range(from, from + 999);
             if (error) throw new Error(error.message);
             its.push(...((data ?? []) as any));
             if (!data || data.length < 1000) break;
@@ -123,7 +123,7 @@ export default function BinderKarteWaehlen() {
       </View>
       <FlatList data={rows} keyExtractor={(r) => r.key} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
         contentContainerStyle={{ padding: 16, paddingTop: 4, maxWidth: 760, width: "100%", alignSelf: "center" }}
-        ListEmptyComponent={loadErr ? <Pressable onPress={() => setReloadNr((n) => n + 1)}><Empty text={`Laden fehlgeschlagen: ${loadErr}\nTippen zum erneuten Versuch.`} /></Pressable> : <Empty text={busy ? "Lade …" : tab === "ohne" ? "Keine Karten ohne Platz. Füge unter „Sammlung“ welche hinzu." : tab === "sammlung" ? "Keine passende Karte (Karten, die schon so oft in Bindern liegen wie du sie besitzt, werden hier ausgeblendet)." : "Keine passende Karte."} />}
+        ListEmptyComponent={loadErr ? <Pressable onPress={() => setReloadNr((n) => n + 1)}><Empty text={`Laden fehlgeschlagen: ${loadErr}\nTippen zum erneuten Versuch.`} /></Pressable> : <Empty text={busy ? "Lade …" : tab === "ohne" ? "Keine Karten ohne Platz. Füge unter „Sammlung“ welche hinzu." : tab === "sammlung" ? "Keine passende Karte (Ausgeblendet sind Karten zum Verkauf und Karten, die schon so oft in Bindern liegen, wie du sie besitzt)." : "Keine passende Karte."} />}
         initialNumToRender={12} maxToRenderPerBatch={12} windowSize={7} removeClippedSubviews
         renderItem={({ item: r }) => {
           const i = r.item, n = total.get(i.id) ?? placedCount.get(i.id) ?? 0, sr = r.slotRow;
