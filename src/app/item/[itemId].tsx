@@ -10,7 +10,7 @@ import { FehlerMelden } from "../../components/FehlerMelden";
 import { FormValues, ItemForm } from "../../components/ItemForm";
 import { bildQuelle, BOOSTER_ICON, Btn, CardImg, Chip, Field, H, Panel, Pill, Row, Screen, Segmented, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, ITEM_SELECT, Item, PriceRow, Value, findCond, latestCondPrices, latestPrices, priceGuideFits, valuesForItems, jaLinkProduct, pickVariant } from "../../lib/data";
-import { ausBesseremZustand, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, zeigtHoloGlanz, bereinigeName, conditionLabel, ersatzHinweis, deToIso, eur, isoToDe, setTitle, todayDe } from "../../lib/labels";
+import { ausBesseremZustand, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, glanzArt, bereinigeName, conditionLabel, ersatzHinweis, deToIso, eur, isoToDe, setTitle, todayDe } from "../../lib/labels";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
 import { hueFor } from "../../lib/theme";
@@ -72,6 +72,7 @@ export default function ItemScreen() {
   const url = cardmarketUrl(urlOpts);
   const urlDe = cardmarketUrl({ ...urlOpts, germanOnly: true });
   const rev = item.finish === "reverse_holo";
+  const glanz = glanzArt(item.finish, v?.finish === item.finish ? v?.subtype : null, rarity);
   const fits = priceGuideFits(item.language, v);
   const trend = row && fits ? (rev ? row.trend_foil : row.trend) : null;
   const low = row && fits ? (rev ? row.low_foil : row.low) : null;
@@ -158,7 +159,7 @@ export default function ItemScreen() {
             ? <View style={{ width: 240, height: 336 }}>
                 <Image source={bildQuelle(item.cards.image_url)} style={{ width: 240, height: 336 }} contentFit="contain" />
                 {(item.cards as any).bild_ersatz ? <View style={{ position: "absolute", left: 14, right: 14, bottom: 22, backgroundColor: "#d62b2b", borderRadius: 14, paddingVertical: 3, paddingHorizontal: 8, alignItems: "center" }}><Txt bold style={{ color: "#fff", fontSize: 11 }}>{(item.cards as any).bild_ersatz}</Txt></View> : null}
-                {zeigtHoloGlanz(item.finish, rarity) ? <HoloFoil width={240} height={336} /> : null}
+                {glanz ? <HoloFoil key={glanz} art={glanz} width={240} height={336} /> : null}
               </View>
             : <CardImg uri={null} width={240} height={336} radius={12} label={cardName(item.cards)} />}
         </View>

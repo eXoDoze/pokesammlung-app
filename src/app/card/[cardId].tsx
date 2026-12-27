@@ -8,7 +8,7 @@ import { FehlerMelden } from "../../components/FehlerMelden";
 import { HoloFoil } from "../../components/HoloFoil";
 import { bildQuelle, CardImg, Btn, Chip, Field, Panel, Pill, Row, Screen, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, PriceRow, Variant, jaLinkProduct, latestCondPrices, latestPrices, ITEM_SELECT, Item, priceGuideFits, valuesForItems, Value } from "../../lib/data";
-import { CONDITIONS, FINISH_LABEL, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, zeigtHoloGlanz, bereinigeName, ebaySoldUrl, ersatzHinweis, eur, isFirstEd, isShadowless, variantBadge, variantLabel, variantLabels, setTitle, stampLabel } from "../../lib/labels";
+import { CONDITIONS, FINISH_LABEL, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, glanzArt, bereinigeName, ebaySoldUrl, ersatzHinweis, eur, isFirstEd, isShadowless, variantBadge, variantLabel, variantLabels, setTitle, stampLabel } from "../../lib/labels";
 import { useApp } from "../../lib/session";
 import { SUPABASE_URL } from "../../lib/config";
 import { supabase } from "../../lib/supabase";
@@ -124,6 +124,7 @@ export default function CardScreen() {
   // ---- Bühne ----
   const hue = hueFor(card.set_id);
   const hv = card.card_variants.find((x) => x.id === heroVid) ?? card.card_variants[0];
+  const glanz = hv ? glanzArt(hv.finish, hv.subtype, card.rarity) : null;
   const condLabel = CONDITIONS.find((c) => c.code === liveCond)?.label ?? liveCond;
   const calc = (v: Variant) => {
     const row = v.cardmarket_product_id ? prices.get(Number(v.cardmarket_product_id)) : undefined;
@@ -170,7 +171,7 @@ export default function CardScreen() {
           {card.image_url
             ? <View style={{ width: 250, height: 350 }}>
                 <Image key={prodBild ?? card.image_url} source={bildQuelle(prodBild ?? card.image_url)} onError={prodBild ? () => setBildFehler((f) => [...f, pid!]) : undefined} style={{ width: 250, height: 350, shadowColor: "#000", shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 14 } }} contentFit="contain" />
-                {hv && zeigtHoloGlanz(hv.finish, card.rarity) ? <HoloFoil /> : null}
+                {glanz ? <HoloFoil key={glanz} art={glanz} /> : null}
                 {card.bild_ersatz ? <View style={{ position: "absolute", left: 14, right: 14, bottom: badge ? 52 : 22, backgroundColor: "#d62b2b", borderRadius: 14, paddingVertical: 3, paddingHorizontal: 8, alignItems: "center" }}><Txt bold style={{ color: "#fff", fontSize: 11 }}>{card.bild_ersatz}</Txt></View> : null}
                 {badge ? <View style={{ position: "absolute", left: 14, right: 14, bottom: 22, backgroundColor: "#d62b2b", borderRadius: 14, paddingVertical: 3, paddingHorizontal: 8, alignItems: "center" }}><Txt bold style={{ color: "#fff", fontSize: 11 }}>{badge}</Txt></View> : null}
               </View>
