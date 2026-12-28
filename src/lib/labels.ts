@@ -132,11 +132,11 @@ export function variantLabels<T extends { id: string; finish: string; subtype?: 
 }
 
 // Holo-Glanz im Kartenbild: Reverse Holo immer, sonst nur wenn die Karte kein Illustration Rare / Art Rare ist (die haben keinen Holo-Effekt)
-export type GlanzArt = "reverse" | "rand" | "emblem_rot" | "emblem_lila";
+export type GlanzArt = "reverse" | "rand" | "buchstabe_p" | "buchstabe_m";
 export function glanzArt(finish: string | null | undefined, subtype: string | null | undefined, rarity: string | null | undefined): GlanzArt | null {
   if (finish === "reverse_holo") {
-    if (/(meister|master)\s?ball/i.test(subtype ?? "")) return "emblem_lila";
-    if (/pok[eé]\s?ball/i.test(subtype ?? "")) return "emblem_rot";
+    if (/(meister|master)\s?ball/i.test(subtype ?? "")) return "buchstabe_m";
+    if (/pok[eé]\s?ball/i.test(subtype ?? "")) return "buchstabe_p";
     return "reverse";
   }
   if (!/^(holo|cosmos_holo|cracked_ice_holo)$/.test(finish ?? "")) return null;

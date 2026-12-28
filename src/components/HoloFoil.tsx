@@ -1,10 +1,10 @@
 // Glanz-Effekte über dem Kartenbild. Welche Art zur Karte passt, bestimmt glanzArt() in lib/labels.ts:
 //  "reverse"     = schräge, durchscheinende Farbstreifen wandern langsam über die ganze Karte
 //  "rand"         = normale Holo: schmaler Silberrand, über den ein regenbogenfarbener Lichtreflex läuft
-//  "emblem_rot"   = Pokéball Reverse: Farbstreifen wie bei "reverse", dazu ein großes, fast rundes 24-Eck mit rot-weißen Strahlen in der unteren Hälfte
-//  "emblem_lila"  = Meisterball Reverse: dasselbe mit lila-weißen Strahlen
+//  "buchstabe_p"  = Pokéball Reverse: Farbstreifen wie bei "reverse", dazu ein großes rotes P in der unteren Hälfte
+//  "buchstabe_m"  = Meisterball Reverse: dasselbe mit einem lila M
 import React, { useEffect, useRef } from "react";
-import { Animated, Easing, View } from "react-native";
+import { Animated, Easing, Text, View } from "react-native";
 import type { GlanzArt } from "../lib/labels";
 
 const STREIFEN = ["rgba(120,255,255,0.20)", "rgba(255,120,255,0.20)", "rgba(255,255,120,0.18)", "rgba(120,255,160,0.18)", "rgba(120,160,255,0.20)", "rgba(255,150,120,0.18)"];
@@ -51,27 +51,16 @@ function SilberRand({ width, height, x }: Mass & { x: Animated.Value }) {
   );
 }
 
-// Fast rundes Vieleck aus Dreiecken, die sich in der Mitte treffen (kommt ohne Bilddatei aus). Jedes Dreieck hat außen eine gerade Kante.
-function Vieleck({ d, ecken, farben }: { d: number; ecken: number; farben: string[] }) {
-  const h = d / 2, halb = h * Math.tan(Math.PI / ecken) + (farben.length === 1 ? 1.5 : 0.4); // etwas Überlappung, damit keine feinen Spalten entstehen
+// Großer, durchscheinender Buchstabe mittig in der unteren Kartenhälfte (P = Pokéball Reverse, M = Meisterball Reverse).
+// Die weiße Kontur entsteht aus versetzten weißen Kopien dahinter; die Deckkraft gilt für alles zusammen, der Kartentext bleibt lesbar.
+function Buchstabe({ width, height, zeichen, farbe }: Mass & { zeichen: string; farbe: string }) {
+  const g = width * 0.56, h = g * 1.2, k = width * 0.012;
+  const text = { position: "absolute", left: 0, right: 0, textAlign: "center", fontSize: g, lineHeight: h, fontWeight: "900", includeFontPadding: false } as const;
+  const versatz = Array.from({ length: 8 }, (_, i) => ({ x: Math.cos((i * Math.PI) / 4) * k, y: Math.sin((i * Math.PI) / 4) * k }));
   return (
-    <>
-      {Array.from({ length: ecken }, (_, i) => (
-        <View key={i} style={{ position: "absolute", width: d, height: d, alignItems: "center", transform: [{ rotate: `${(360 / ecken) * i}deg` }] }}>
-          <View style={{ width: 0, height: 0, borderLeftWidth: halb, borderRightWidth: halb, borderTopWidth: h, borderLeftColor: "transparent", borderRightColor: "transparent", borderTopColor: farben[i % farben.length] }} />
-        </View>
-      ))}
-    </>
-  );
-}
-
-// Ein großes, durchscheinendes Strahlen-Emblem mittig in der unteren Kartenhälfte. Die Deckkraft gilt für das ganze Emblem, der Kartentext bleibt lesbar.
-function Emblem({ width, height, lila }: Mass & { lila: boolean }) {
-  const d = width * 0.58, farbe = lila ? "#7a2fc4" : "#dc2430";
-  return (
-    <View needsOffscreenAlphaCompositing style={{ position: "absolute", left: (width - d) / 2, top: height * 0.735 - d / 2, width: d, height: d, alignItems: "center", justifyContent: "center", opacity: 0.5 }}>
-      <Vieleck d={d} ecken={24} farben={[farbe]} />
-      <Vieleck d={d * 0.94} ecken={24} farben={["#ffffff", farbe]} />
+    <View needsOffscreenAlphaCompositing style={{ position: "absolute", left: 0, width, top: height * 0.735 - h / 2, height: h, opacity: 0.55 }}>
+      {versatz.map((v, i) => <Text key={i} allowFontScaling={false} style={[text, { color: "#ffffff", transform: [{ translateX: v.x }, { translateY: v.y }] }]}>{zeichen}</Text>)}
+      <Text allowFontScaling={false} style={[text, { color: farbe }]}>{zeichen}</Text>
     </View>
   );
 }
@@ -90,7 +79,8 @@ export function HoloFoil({ art = "reverse", width = 250, height = 350, radius = 
   return (
     <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width, height, borderRadius: radius, overflow: "hidden" }}>
       {art === "rand" ? <SilberRand width={width} height={height} x={x} /> : <Streifen width={width} height={height} shift={shift} />}
-      {art === "emblem_rot" || art === "emblem_lila" ? <Emblem width={width} height={height} lila={art === "emblem_lila"} /> : null}
+      {art === "buchstabe_p" ? <Buchstabe width={width} height={height} zeichen="P" farbe="#dc2430" /> : null}
+      {art === "buchstabe_m" ? <Buchstabe width={width} height={height} zeichen="M" farbe="#7a2fc4" /> : null}
     </View>
   );
 }
