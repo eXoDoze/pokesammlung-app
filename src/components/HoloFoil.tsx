@@ -1,8 +1,8 @@
 // Glanz-Effekte über dem Kartenbild. Welche Art zur Karte passt, bestimmt glanzArt() in lib/labels.ts:
 //  "reverse"     = schräge, durchscheinende Farbstreifen wandern langsam über die ganze Karte
 //  "rand"         = normale Holo: schmaler Silberrand, über den ein regenbogenfarbener Lichtreflex läuft
-//  "emblem_rot"   = Pokéball Reverse: Farbstreifen wie bei "reverse", dazu ein großes rot-weißes Stern-Emblem in der unteren Hälfte
-//  "emblem_lila"  = Meisterball Reverse: dasselbe mit einem lila-weißen Strahlen-Emblem
+//  "emblem_rot"   = Pokéball Reverse: Farbstreifen wie bei "reverse", dazu ein großes, fast rundes 24-Eck mit rot-weißen Strahlen in der unteren Hälfte
+//  "emblem_lila"  = Meisterball Reverse: dasselbe mit lila-weißen Strahlen
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, View } from "react-native";
 import type { GlanzArt } from "../lib/labels";
@@ -51,27 +51,27 @@ function SilberRand({ width, height, x }: Mass & { x: Animated.Value }) {
   );
 }
 
-// Stern aus übereinandergelegten, gedrehten Quadraten (kommt ohne Bilddatei aus)
-function Stern({ d, ecken, farbe }: { d: number; ecken: 2 | 3; farbe: string }) {
-  const k = d * 0.7;
+// Fast rundes Vieleck aus Dreiecken, die sich in der Mitte treffen (kommt ohne Bilddatei aus). Jedes Dreieck hat außen eine gerade Kante.
+function Vieleck({ d, ecken, farben }: { d: number; ecken: number; farben: string[] }) {
+  const h = d / 2, halb = h * Math.tan(Math.PI / ecken) + (farben.length === 1 ? 1.5 : 0.4); // etwas Überlappung, damit keine feinen Spalten entstehen
   return (
     <>
       {Array.from({ length: ecken }, (_, i) => (
-        <View key={i} style={{ position: "absolute", width: k, height: k, borderRadius: k * 0.05, backgroundColor: farbe, transform: [{ rotate: `${(90 / ecken) * i}deg` }] }} />
+        <View key={i} style={{ position: "absolute", width: d, height: d, alignItems: "center", transform: [{ rotate: `${(360 / ecken) * i}deg` }] }}>
+          <View style={{ width: 0, height: 0, borderLeftWidth: halb, borderRightWidth: halb, borderTopWidth: h, borderLeftColor: "transparent", borderRightColor: "transparent", borderTopColor: farben[i % farben.length] }} />
+        </View>
       ))}
     </>
   );
 }
 
-// Ein großes, durchscheinendes Emblem mittig in der unteren Kartenhälfte. Die Deckkraft gilt für das ganze Emblem, der Kartentext bleibt lesbar.
+// Ein großes, durchscheinendes Strahlen-Emblem mittig in der unteren Kartenhälfte. Die Deckkraft gilt für das ganze Emblem, der Kartentext bleibt lesbar.
 function Emblem({ width, height, lila }: Mass & { lila: boolean }) {
-  const d = width * 0.6;
+  const d = width * 0.58, farbe = lila ? "#7a2fc4" : "#dc2430";
   return (
     <View needsOffscreenAlphaCompositing style={{ position: "absolute", left: (width - d) / 2, top: height * 0.735 - d / 2, width: d, height: d, alignItems: "center", justifyContent: "center", opacity: 0.5 }}>
-      <Stern d={d} ecken={lila ? 3 : 2} farbe="#ffffff" />
-      <Stern d={d * 0.95} ecken={lila ? 3 : 2} farbe={lila ? "#7a2fc4" : "#dc2430"} />
-      <Stern d={d * 0.62} ecken={lila ? 3 : 2} farbe="#ffffff" />
-      <Stern d={d * 0.36} ecken={lila ? 3 : 2} farbe={lila ? "#7a2fc4" : "#dc2430"} />
+      <Vieleck d={d} ecken={24} farben={[farbe]} />
+      <Vieleck d={d * 0.94} ecken={24} farben={["#ffffff", farbe]} />
     </View>
   );
 }
