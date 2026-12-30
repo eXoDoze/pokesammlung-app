@@ -1,4 +1,5 @@
 import * as Updates from "expo-updates";
+import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Alert, Platform, ScrollView, Share } from "react-native";
 import { getPageFlip, setPageFlip } from "../../lib/binder";
@@ -9,6 +10,7 @@ import { supabase } from "../../lib/supabase";
 
 export default function Mehr() {
   const { session, collections, active, setActive, reloadCollections } = useApp();
+  const router = useRouter();
   const [name, setName] = useState("");
   const [updBusy, setUpdBusy] = useState(false);
   const [updInfo, setUpdInfo] = useState(Platform.OS === "web" ? "Updates gibt es nur in der App." : Updates.isEnabled ? "Neue Versionen werden beim Start automatisch geladen und beim nächsten Öffnen aktiv." : "Update-Funktion in dieser Version nicht aktiv.");
@@ -104,6 +106,9 @@ export default function Mehr() {
         <H>Binder</H>
         <Sub>Beim Seitenwechsel im Binder (3×3 / 4×3) wie ein Buch umblättern.</Sub>
         <Row><Chip label="Umblätter-Animation: an" on={flip} onPress={() => { setFlip(true); setPageFlip(true); }} /><Chip label="aus" on={!flip} onPress={() => { setFlip(false); setPageFlip(false); }} /></Row>
+        <H>Fehlermeldungen</H>
+        <Sub>Gemeldete Fehler mit Status und Antwort. Rückfragen kannst du dort direkt beantworten.</Sub>
+        <Btn title="Meldungen ansehen" kind="ghost" onPress={() => router.push("/meldungen")} />
         <H>App-Update</H>
         <Sub>{updInfo}</Sub>
         <Btn title="Nach Update suchen" kind="ghost" onPress={checkUpdate} busy={updBusy} />

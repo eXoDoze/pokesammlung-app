@@ -44,7 +44,10 @@ const ZUSTAND = ITEMS.flatMap((i, k) => ["all", "DE"].map((s, n) => ({
   price: 12.5, price_kind: "lowest", sample_size: 8, seller_scope: s, price_condition: "NM", regel: 2, fetched_at: tag(0) })));
 const mover = (kind, i, pct) => ({ kind, collection_item_id: `item-${i + 1}`, card_id: KARTEN[i].id, name_en: KARTEN[i].name_en, image_url: null, condition: "NM", is_graded: false, grading_company: null, grade: null, price_then: 10, price_now: 12, change_abs: 2, change_pct: pct, then_at: tag(7), now_at: tag(0), aus_verlauf: true, variant_label: null, price_trend: 12, rarity: "Rare", cardmarket_product_id: 1001 + i });
 const BINDER = { id: "binder-1", collection_id: "sammlung-1", name: "Testbinder", pages: 10, rows: 3, cols: 3, created_at: tag(30), color: null, sort: 0 };
+const MELDUNG = (n, extra) => ({ id: `meldung-${n}`, erstellt_am: tag(n), user_id: "nutzer-1", card_id: `test1-${n}`, variant_id: null, item_id: null, art: "Preis falsch", text: `Testmeldung ${n}`, status: "offen", antwort: null, bearbeitet_am: null, verlauf: [], ...extra });
 const TABELLEN = {
+  fehlermeldungen: [MELDUNG(1, {}), MELDUNG(2, { status: "erledigt", antwort: "Testantwort: Preis korrigiert.", bearbeitet_am: tag(1) }), MELDUNG(3, { user_id: "nutzer-2", text: "Fremde Meldung", status: "rueckfrage", antwort: "Welche Version meinst du?", bearbeitet_am: tag(1), verlauf: [{ von: "claude", text: "Erste Rückfrage", am: tag(2) }, { von: "nutzer", text: "Erste Antwort", am: tag(2) }] }),
+    MELDUNG(4, { card_id: "test1-1", status: "abgelehnt", antwort: "Der Preis stimmt.", bearbeitet_am: tag(3) })],
   collections: [{ id: "sammlung-1", name: "Testsammlung", owner: "nutzer-1", created_at: tag(90) }, { id: "sammlung-2", name: "Zweite", owner: "nutzer-1", created_at: tag(80) }],
   collection_items: ITEMS, cards: KARTEN, sets: [SET], card_variants: KARTEN.flatMap((k) => k.card_variants), cardmarket_prices: PREISE, condition_prices: ZUSTAND, binders: [BINDER],
   binder_slots: [{ id: "slot-1", binder_id: "binder-1", page: 0, slot: 0, item_id: "item-1", item: ITEMS[0] }],
@@ -72,7 +75,8 @@ const SEITEN = [
   ["Sammlung", "/sammlung", []],
   ["Sets", "/sets", []],
   ["Suche", "/suche", []],
-  ["Mehr", "/mehr", []],
+  ["Mehr", "/mehr", ["Meldungen ansehen"]],
+  ["Fehlermeldungen", "/meldungen", ["Rückfrage", "Erste Antwort", "Antwort senden", "Kein Fehler gefunden", "Testikus", "Noch keine Antwort", "Testantwort: Preis korrigiert."]],
   ["Bestand", "/bestand", ["Testikus", "Probella"]],
   ["Bestand: Zum Verkauf", "/bestand?filter=verkauf", ["Probella", "Geplanter Erlös"]],
   ["Bestand: Verkauft", "/bestand?view=closed", ["Musterion"]],
