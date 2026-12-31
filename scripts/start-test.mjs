@@ -36,13 +36,13 @@ const ITEMS = [
   eintrag(0, {}),
   eintrag(1, { variant_id: "test1-2:pb", finish: "reverse_holo", zum_verkauf: true, verkaufspreis_geplant: 20, purchase_price: null }),
   eintrag(2, { status: "sold", sold_price: 9, closed_at: "2026-12-01" }),
-  { ...eintrag(0, { status: "wishlist", purchase_price: null }), id: "item-4" },
+  { ...eintrag(0, { status: "wishlist", purchase_price: null, wunsch_sprachen: ["de", "en"] }), id: "item-4" },
 ];
 const PREISE = [1, 2, 3].flatMap((n) => [1000 + n, 2000 + n].flatMap((pid) => Array.from({ length: 32 }, (_, d) => ({
   cardmarket_product_id: pid, snapshot_date: tag(31 - d).slice(0, 10), source: "cardmarket_file", trend: 10 + d / 10, avg7: 10 + d / 10, avg30: 10, low: 8, trend_foil: 12 + d / 10, low_foil: 9, avg1: 10, avg: 10 }))));
 const ZUSTAND = ITEMS.flatMap((i, k) => ["all", "DE"].map((s, n) => ({
   id: k * 2 + n + 1, card_id: i.card_id, product_id: (i.finish === "holo" ? 1000 : 2000) + k + 1, source: "cardmarket", language: "de", finish: i.finish, is_first_edition: false, stamp: null, condition: "NM", is_graded: false, grading_company: null, grade: null,
-  price: 12.5, price_kind: "lowest", sample_size: 8, seller_scope: s, price_condition: "NM", regel: 2, fetched_at: tag(0) })));
+  price: 12.5, price_kind: "lowest", sample_size: 8, seller_scope: s, price_condition: "NM", regel: 2, fetched_at: tag(0) }))).concat({ id: 99, card_id: "test1-1", product_id: 1001, source: "cardmarket", language: "en", finish: "holo", is_first_edition: false, stamp: null, condition: "NM", is_graded: false, grading_company: null, grade: null, price: 9.75, price_kind: "lowest", sample_size: 5, seller_scope: "all", price_condition: "NM", regel: 2, fetched_at: tag(0) });
 const mover = (kind, i, pct) => ({ kind, collection_item_id: `item-${i + 1}`, card_id: KARTEN[i].id, name_en: KARTEN[i].name_en, image_url: null, condition: "NM", is_graded: false, grading_company: null, grade: null, price_then: 10, price_now: 12, change_abs: 2, change_pct: pct, then_at: tag(7), now_at: tag(0), aus_verlauf: true, variant_label: null, price_trend: 12, rarity: "Rare", cardmarket_product_id: 1001 + i });
 const BINDER = { id: "binder-1", collection_id: "sammlung-1", name: "Testbinder", pages: 10, rows: 3, cols: 3, created_at: tag(30), color: null, sort: 0 };
 const MELDUNG = (n, extra) => ({ id: `meldung-${n}`, erstellt_am: tag(n), user_id: "nutzer-1", card_id: `test1-${n}`, variant_id: null, item_id: null, art: "Preis falsch", text: `Testmeldung ${n}`, status: "offen", antwort: null, bearbeitet_am: null, verlauf: [], ...extra });
@@ -62,7 +62,7 @@ const TABELLEN = {
   collection_items: ITEMS, cards: KARTEN, sets: [SET], card_variants: KARTEN.flatMap((k) => k.card_variants), cardmarket_prices: [...PREISE, ...SEALED_PREISE], condition_prices: ZUSTAND, binders: [BINDER],
   binder_slots: [{ id: "slot-1", binder_id: "binder-1", page: 0, slot: 0, item_id: "item-1", item: ITEMS[0] }],
 };
-const RPC = { search_sealed: SEALED_PRODUKTE.map((p) => ({ ...p, set_name: "Test-Set", logo_url: null, preis: 149.5, ab: 120, total: 3 })), collection_movers: [mover("gewinner", 0, 20), mover("verlierer", 1, -10)], market_movers: [mover("gewinner", 1, 30), mover("verlierer", 2, -15)] };
+const RPC = { card_versions: [{ id: "ja:test-9", number: "009", name_en: "Testikus EN", name_de: "Testikus", name_ja: null, name_ko: null, name_zh: null, rarity: null, image_url: null, set_id: "ja:test", set_name: "Testset Japan", region: "japan", match: "metakarte" }], search_sealed: SEALED_PRODUKTE.map((p) => ({ ...p, set_name: "Test-Set", logo_url: null, preis: 149.5, ab: 120, total: 3 })), collection_movers: [mover("gewinner", 0, 20), mover("verlierer", 1, -10)], market_movers: [mover("gewinner", 1, 30), mover("verlierer", 2, -15)] };
 
 function antwort(url, req) {
   const name = url.pathname.split("/").pop();
@@ -99,8 +99,8 @@ const SEITEN = [
   ["Set-Seite", "/set/test1", ["Testikus", "Sealed (2)"]],
   ["Karte hinzufügen", "/karte-hinzufuegen?id=test1-1", ["Hinzufügen"]],
   ["Investiert", "/investiert", ["Testikus", "Test Set Booster Box"]],
-  ["Wunsch bearbeiten", "/item/item-4?bearbeiten=1", ["Wunsch ändern", "mindestens", "Welche Version?", "Wunsch speichern", "Gekauft? In die Sammlung"]],
-  ["Wunschliste", "/wunschliste", ["Test Set Elite Trainer Box", "Testikus"]],
+  ["Wunsch bearbeiten", "/item/item-4?bearbeiten=1", ["Wunsch ändern", "mindestens", "Welche Version?", "Sprachen (mehrere möglich)", "Englisch: 9,75", "Deutsch: 12,50", "Auch auf Japanisch suchen?", "Testset Japan", "Wunsch speichern", "Gekauft? In die Sammlung"]],
+  ["Wunschliste", "/wunschliste", ["Test Set Elite Trainer Box", "Testikus", "DE/EN", "9,75"]],
   ["Benachrichtigungen", "/benachrichtigungen", ["Testfund 1", "Schnäppchen", "Lohnt sich bis höchstens", "Testfund 3", "Near Mint", "Nächstes Angebot: 80,00", "Bearbeiten", "Einstellungen"]],
   ["Sealed suchen", "/sealed-suche", ["Test Set Booster Box", "3 Produkte", "Japanisch", "Koreanisch"]],
   ["Sealed-Produkt (Englisch vorgewählt)", "/sealed/5001?lang=en", ["Günstigstes Angebot auf Englisch", "210,00"]],

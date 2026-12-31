@@ -10,6 +10,7 @@ export type Variant = {
 };
 export type Item = {
   id: string; collection_id: string; card_id: string; variant_id: string | null;
+  wunsch_sprachen?: string[] | null; // nur Wunschliste: alle akzeptierten Sprachen (leer = nur language)
   language: string; finish: string; is_first_edition: boolean; is_shadowless: boolean;
   stamp: string | null; condition: string; is_graded: boolean; grading_company: string | null;
   grade: number | null; quantity: number; purchase_price: number | null;
@@ -110,7 +111,10 @@ export function pickVariant(item: Pick<Item, "variant_id" | "finish" | "is_first
   );
 }
 
-export type Value = { price: number; kind: "zustand" | "ab" | "markt" | "eigen"; scope?: string; priceCondition?: string | null; at?: string | null } | null;
+export type Value = { price: number; kind: "zustand" | "ab" | "markt" | "eigen"; scope?: string; priceCondition?: string | null; at?: string | null; lang?: string } | null; // lang: bei Wünschen mit mehreren Sprachen die günstigste
+
+// Alle Sprachen, in denen eine Wunschkarte gesucht wird
+export const wunschSprachen = (i: Pick<Item, "language" | "wunsch_sprachen">) => (i.wunsch_sprachen?.length ? i.wunsch_sprachen : [i.language]);
 
 // Zustandspreis aus den Zustandsabfragen (jüngster Eintrag).
 //   "alle" = günstigstes Angebot aller Verkäufer (Herkunftsländer gemischt)
@@ -147,6 +151,12 @@ export const priceGuideFits = (lang: string | null | undefined, v: Pick<Variant,
 //  5. Karten aus TCGplayer-Sets ohne Cardmarket-Produkt: TCGplayer-Marktpreis in Euro ("markt", scope "TCGplayer")
 export function valueOf(item: Item, prices: Map<number, PriceRow>, cond: CondPrice[], tcg?: Map<string, TcgPrice>): Value {
   if (item.manual_value != null) return { price: Number(item.manual_value), kind: "eigen" };
+  if (item.status === "wishlist" && wunschSprachen(item).length > 1) {
+    // Mehrere Wunschsprachen: günstigste zählt; echte Angebote im Wunschzustand gehen vor Ersatzpreisen und Durchschnitten
+    const rang = (v: NonNullable<Value>) => (v.kind !== "zustand" ? 2 : v.priceCondition && !ausBesseremZustand(item.condition, v.priceCondition) ? 1 : 0);
+    const l = wunschSprachen(item).map((s) => { const v = valueOf({ ...item, language: s, wunsch_sprachen: null }, prices, cond, tcg); return v && { ...v, lang: s }; }).filter((v) => !!v) as NonNullable<Value>[];
+    return l.sort((a, b) => rang(a) - rang(b) || a.price - b.price)[0] ?? null;
+  }
   const c = findCond(item, cond, "alle");
   // priceCondition: gesetzt, wenn der Preis aus einem anderen Zustand stammt (besser = Obergrenze, schlechter = Ersatzpreis)
   if (c) return { price: Number(c.price), kind: "zustand", scope: "alle", at: c.fetched_at ?? null, priceCondition: c.price_condition && c.price_condition !== c.condition ? c.price_condition : null };

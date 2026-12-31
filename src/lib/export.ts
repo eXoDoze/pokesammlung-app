@@ -31,7 +31,7 @@ export async function buildCollectionCsv(collectionId: string, statuses: string[
     const cmUrl = c.cardmarket_url ?? cardmarketUrl({ productId: pid, languageCode: cmLanguage(c.set_id, i.language), condition: i.condition, reverse: i.finish === "reverse_holo", firstEd: i.is_first_edition });
     const setName = setTitle(c.sets, c.set_id);
     lines.push([
-      cardName(c), c.name_en ?? "", c.name_ja ?? c.name_zh ?? c.name_ko ?? "", setName, c.set_id, c.number, lang?.label ?? i.language, i.language,
+      cardName(c), c.name_en ?? "", c.name_ja ?? c.name_zh ?? c.name_ko ?? "", setName, c.set_id, c.number, i.status === "wishlist" && i.wunsch_sprachen?.length ? i.wunsch_sprachen.map((s) => LANGUAGES.find((l) => l.code === s)?.label ?? s).join("/") : lang?.label ?? i.language, i.language,
       lang?.cmId ?? "", i.is_graded ? "" : conditionLabel(i.condition), i.is_graded ? "" : i.condition, v ? variantLabel(v) : "", FINISH_LABEL[i.finish] ?? i.finish,
       i.finish === "non_holo" ? "Nein" : "Ja", i.is_first_edition ? "Ja" : "Nein", i.is_shadowless ? "Ja" : "Nein", i.stamp ?? "",
       i.is_graded ? "Ja" : "Nein", i.grading_company ?? "", i.grade ?? "", i.quantity, num(val?.price), val ? (KIND[val.kind] ?? val.kind) + (val.scope === "TCGplayer" ? " (TCGplayer)" : "") : "", num(i.manual_value),

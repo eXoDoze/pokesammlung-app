@@ -11,7 +11,7 @@ import { useTheme } from "../lib/theme";
 
 type Eintrag = { condition: string; language: string; finish: string; is_first_edition: boolean; variant_id: string | null; cards: { set_id: string; cardmarket_url: string | null; card_variants: { id: string; finish: string; subtype: string | null; stamps: string[] | null; cardmarket_product_id: number | null; cm_version: number | null; version_name: string | null }[] } };
 type Meldung = {
-  schluessel: string;
+  schluessel: string; sprache: string | null; // Sprache des gefundenen Angebots
   zustand: string | null; angebote: number | null; collection_items: Eintrag | null;
   id: string; art: "ebay_wunsch" | "ebay_schnaeppchen" | "preisfall" | "guenstiges_angebot"; titel: string; text: string | null; urteil: string | null; preis: number | null; versand: number | null; vergleich: number | null; vergleich_quelle: string | null;
   max_gebot: number | null; auktion: boolean; gebote: number | null; endet_am: string | null; hinweise: string[] | null; bild_url: string | null; url: string | null; card_id: string | null; item_id: string | null; sealed_id: number | null; product_id: number | null; gelesen_am: string | null; geprueft_am: string; created_at: string;
@@ -73,7 +73,7 @@ export default function Benachrichtigungen() {
     const i = r.collection_items, vs = i?.cards.card_variants ?? [], v = vs.find((x) => x.id === i?.variant_id);
     // Cardmarket sortiert nach Preis: mit Version, Sprache und Zustand als Filter steht das gemeldete Angebot ganz oben
     const ziel = r.url ?? (r.sealed_id ? sealedCmUrl(r.sealed_id, LANGUAGES.find((l) => l.code === (r.schluessel ?? "").split(":")[2])?.cmId)
-      : cardmarketUrl(i ? { productId: r.product_id, pfad: pfade.get(Number(r.product_id)), languageCode: cmLanguage(i.cards.set_id, i.language), condition: i.condition, reverse: reverseFilterApplies(i.finish, vs), ohneReverse: reverseAusblenden(v, vs), firstEd: i.is_first_edition } : { productId: r.product_id }));
+      : cardmarketUrl(i ? { productId: r.product_id, pfad: pfade.get(Number(r.product_id)), languageCode: cmLanguage(i.cards.set_id, r.sprache ?? i.language), condition: i.condition, reverse: reverseFilterApplies(i.finish, vs), ohneReverse: reverseAusblenden(v, vs), firstEd: i.is_first_edition } : { productId: r.product_id }));
     if (ziel) Linking.openURL(ziel);
   };
   const karte = (r: Meldung) => { gelesen([r.id]); router.push((r.sealed_id ? `/sealed/${r.sealed_id}` : r.item_id ? `/item/${r.item_id}?bearbeiten=1` : `/card/${encodeURIComponent(r.card_id ?? "")}`) as any); };
@@ -140,7 +140,7 @@ export default function Benachrichtigungen() {
                 <View style={{ flex: 1 }}>
                   <Sub>{ART[r.art]} · {wann(ebay ? r.geprueft_am : r.created_at)}</Sub>
                   <Txt bold numberOfLines={2}>{r.titel}</Txt>
-                  {i ? <View style={{ flexDirection: "row", flexWrap: "wrap" }}><Pill label={version(i)} tone="accent" /><Pill label={ebay ? `Gesucht: ab ${conditionLabel(i.condition)}` : conditionLabel(r.zustand ?? i.condition)} tone="accent" /><Pill label={LANGUAGES.find((l) => l.code === i.language)?.label ?? i.language} tone="accent" /></View> : null}
+                  {i ? <View style={{ flexDirection: "row", flexWrap: "wrap" }}><Pill label={version(i)} tone="accent" /><Pill label={ebay ? `Gesucht: ab ${conditionLabel(i.condition)}` : conditionLabel(r.zustand ?? i.condition)} tone="accent" />{ebay && !r.sprache ? null : <Pill label={LANGUAGES.find((l) => l.code === (r.sprache ?? i.language))?.label ?? i.language} tone="accent" />}</View> : null}
                   {r.text ? <Sub numberOfLines={6}>{r.text}</Sub> : null}
                   <Txt bold style={{ fontSize: 18, marginTop: 4 }}>{eur(ebay ? gesamt : r.preis)}{pz != null && pz > 0 ? `  (−${pz} %)` : ""}</Txt>
                   <Sub>{ebay ? `${r.auktion ? "Aktuelles Gebot" : "Sofortkauf"} ${eur(r.preis)}${r.versand != null ? ` + ${eur(r.versand)} Versand` : ""} · ` : ""}{r.vergleich != null ? (ebay ? `Vergleich: ${eur(r.vergleich)} (Cardmarket, ${r.vergleich_quelle ?? ""})` : `${(r.vergleich_quelle ?? "Vergleich").replace(/^./, (c) => c.toUpperCase())}: ${eur(r.vergleich)}`) : ""}{!ebay ? `\nGeprüft ${wann(r.geprueft_am)}${r.angebote ? ` · ${r.angebote} ${r.angebote === 1 ? "Angebot" : "Angebote"}` : ""}` : ""}</Sub>

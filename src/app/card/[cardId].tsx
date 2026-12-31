@@ -248,6 +248,7 @@ export default function CardScreen() {
             <View style={{ flex: 1 }}><Btn title="In die Sammlung" onPress={() => router.push(`/karte-hinzufuegen?id=${encodeURIComponent(id)}` as any)} /></View>
             <View style={{ flex: 1 }}>{wish ? <Btn kind="ghost" title="♥ Auf Wunschliste" onPress={removeWish} /> : <Btn kind="ghost" title="♡ Wunschliste" onPress={addWish} />}</View>
           </View>
+          {wish ? <Btn kind="ghost" title="Wunsch ändern (Sprachen, Version, Zustand)" onPress={() => router.push(`/item/${wish.id}?bearbeiten=1` as any)} /> : null}
           {wish ? <Sub style={{ marginTop: 4 }}>Auf der Wunschliste. Tippe auf das Herz, um die Karte wieder zu entfernen.</Sub> : null}
 
           {mine.length > 0 && (
