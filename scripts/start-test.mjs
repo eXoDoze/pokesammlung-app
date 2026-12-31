@@ -18,7 +18,7 @@ const BASIS = `http://localhost:${server.address().port}`;
 
 // ---------- erfundene Daten
 const tag = (n) => new Date(Date.now() - n * 86400000).toISOString();
-const SET = { id: "test1", name_en: "Test Set", name_de: "Test-Set", name_ja: null, name_ko: null, name_zh: null, region: "international", series: "Testserie", serie: "Testserie", release_date: "2026-01-01", card_count: 3, total: 3, logo_url: null, symbol_url: null };
+const SET = { id: "test1", name_en: "Test Set", name_de: "Test-Set", name_ja: null, name_ko: null, name_zh: null, region: "international", cardmarket_expansion_id: 77, series: "Testserie", serie: "Testserie", release_date: "2026-01-01", card_count: 3, total: 3, logo_url: null, symbol_url: null };
 const VARIANTEN = (k, n) => [
   { id: `${k}:holo`, card_id: k, finish: "holo", subtype: null, stamps: [], cardmarket_product_id: 1000 + n, cm_version: null, version_name: null, asia_product: false },
   { id: `${k}:pb`, card_id: k, finish: "reverse_holo", subtype: "Pokéball Reverse", stamps: [], cardmarket_product_id: 2000 + n, cm_version: 1, version_name: null, asia_product: false },
@@ -45,14 +45,22 @@ const ZUSTAND = ITEMS.flatMap((i, k) => ["all", "DE"].map((s, n) => ({
 const mover = (kind, i, pct) => ({ kind, collection_item_id: `item-${i + 1}`, card_id: KARTEN[i].id, name_en: KARTEN[i].name_en, image_url: null, condition: "NM", is_graded: false, grading_company: null, grade: null, price_then: 10, price_now: 12, change_abs: 2, change_pct: pct, then_at: tag(7), now_at: tag(0), aus_verlauf: true, variant_label: null, price_trend: 12, rarity: "Rare", cardmarket_product_id: 1001 + i });
 const BINDER = { id: "binder-1", collection_id: "sammlung-1", name: "Testbinder", pages: 10, rows: 3, cols: 3, created_at: tag(30), color: null, sort: 0 };
 const MELDUNG = (n, extra) => ({ id: `meldung-${n}`, erstellt_am: tag(n), user_id: "nutzer-1", card_id: `test1-${n}`, variant_id: null, item_id: null, art: "Preis falsch", text: `Testmeldung ${n}`, status: "offen", antwort: null, bearbeitet_am: null, verlauf: [], ...extra });
+const SEALED = (n, art, name, extra) => ({ product_id: 5000 + n, name, art, image_url: null, set_id: "test1", region: "international", expansion_id: 77, sets: SET, ...extra });
+const SEALED_PRODUKTE = [SEALED(1, "display", "Test Set Booster Box"), SEALED(2, "etb", "Test Set Elite Trainer Box"), SEALED(3, "tin", "Testikus Tin", { set_id: null, sets: null, region: null, expansion_id: null })];
+const SEALED_ITEM = (n, k, extra) => ({ id: `sealed-${n}`, collection_id: "sammlung-1", product_id: 5000 + k, status: "owned", language: "de", quantity: 1, purchase_price: 100, purchased_at: null, gifted: false, manual_value: null, notes: null, sold_price: null, closed_at: null, created_at: tag(5), sealed_products: SEALED_PRODUKTE[k - 1], ...extra });
+const SEALED_PREISE = [1, 2, 3].flatMap((n) => Array.from({ length: 32 }, (_, d) => ({ cardmarket_product_id: 5000 + n, snapshot_date: tag(31 - d).slice(0, 10), source: "cardmarket_file", trend: 150, avg7: n === 3 ? 900 : 149.5, avg30: n === 3 ? 30 : 150, low: 120, avg1: 150, avg: 150, trend_foil: null, low_foil: null })));
+const GLOCKE = (n, art, extra) => ({ id: `bn-${n}`, user_id: "nutzer-1", schluessel: `k${n}`, art, titel: `Testfund ${n}`, text: "Testangebot", urteil: "gut", preis: 50, versand: 5, vergleich: 80, vergleich_quelle: "Ø-Preis", max_gebot: null, auktion: false, gebote: null, endet_am: null, hinweise: [], bild_url: null, url: "https://example.com", card_id: "test1-1", item_id: null, sealed_id: null, product_id: 1001, gelesen_am: null, geprueft_am: tag(0), created_at: tag(0), ...extra });
 const TABELLEN = {
+  sealed_products: SEALED_PRODUKTE, sealed_items: [SEALED_ITEM(1, 1, {}), SEALED_ITEM(2, 2, { status: "wishlist", purchase_price: null }), SEALED_ITEM(3, 3, { status: "opened", closed_at: "2026-12-01" })],
+  benachrichtigungen: [GLOCKE(1, "ebay_wunsch", { auktion: true, gebote: 3, endet_am: tag(-0.1), max_gebot: 67, urteil: "schnaeppchen", hinweise: ["Gebot kann noch steigen"] }), GLOCKE(2, "ebay_schnaeppchen", { hinweise: ["Auffällig billig: Fotos genau prüfen, Fälschung möglich"] }), GLOCKE(3, "preisfall", { versand: null, url: null }), GLOCKE(4, "ebay_wunsch", { titel: "Beendete Auktion", auktion: true, endet_am: tag(1) })],
+  benachrichtigung_einstellungen: [],
   fehlermeldungen: [MELDUNG(1, {}), MELDUNG(2, { status: "erledigt", antwort: "Testantwort: Preis korrigiert.", bearbeitet_am: tag(1) }), MELDUNG(3, { user_id: "nutzer-2", text: "Fremde Meldung", status: "rueckfrage", antwort: "Welche Version meinst du?", bearbeitet_am: tag(1), verlauf: [{ von: "claude", text: "Erste Rückfrage", am: tag(2) }, { von: "nutzer", text: "Erste Antwort", am: tag(2) }] }),
     MELDUNG(4, { card_id: "test1-1", status: "abgelehnt", antwort: "Der Preis stimmt.", bearbeitet_am: tag(3) })],
   collections: [{ id: "sammlung-1", name: "Testsammlung", owner: "nutzer-1", created_at: tag(90) }, { id: "sammlung-2", name: "Zweite", owner: "nutzer-1", created_at: tag(80) }],
-  collection_items: ITEMS, cards: KARTEN, sets: [SET], card_variants: KARTEN.flatMap((k) => k.card_variants), cardmarket_prices: PREISE, condition_prices: ZUSTAND, binders: [BINDER],
+  collection_items: ITEMS, cards: KARTEN, sets: [SET], card_variants: KARTEN.flatMap((k) => k.card_variants), cardmarket_prices: [...PREISE, ...SEALED_PREISE], condition_prices: ZUSTAND, binders: [BINDER],
   binder_slots: [{ id: "slot-1", binder_id: "binder-1", page: 0, slot: 0, item_id: "item-1", item: ITEMS[0] }],
 };
-const RPC = { collection_movers: [mover("gewinner", 0, 20), mover("verlierer", 1, -10)], market_movers: [mover("gewinner", 1, 30), mover("verlierer", 2, -15)] };
+const RPC = { search_sealed: SEALED_PRODUKTE.map((p) => ({ ...p, set_name: "Test-Set", logo_url: null, preis: 149.5, ab: 120, total: 3 })), collection_movers: [mover("gewinner", 0, 20), mover("verlierer", 1, -10)], market_movers: [mover("gewinner", 1, 30), mover("verlierer", 2, -15)] };
 
 function antwort(url, req) {
   const name = url.pathname.split("/").pop();
@@ -63,6 +71,7 @@ function antwort(url, req) {
     if (["select", "order", "limit", "offset", "or", "and"].includes(feld) || feld.includes(".")) continue;
     if (wert.startsWith("eq.")) zeilen = zeilen.filter((z) => !(feld in z) || String(z[feld]) === wert.slice(3));
     else if (wert.startsWith("in.(")) { const w = wert.slice(4, -1).split(",").map((x) => x.replace(/^"|"$/g, "")); zeilen = zeilen.filter((z) => !(feld in z) || w.includes(String(z[feld]))); }
+    else if (wert.startsWith("gte.")) zeilen = zeilen.filter((z) => !(feld in z) || String(z[feld]) >= wert.slice(4));
     else if (wert === "is.null") zeilen = zeilen.filter((z) => z[feld] == null);
   }
   const ab = Number(url.searchParams.get("offset") ?? 0), max = Number(url.searchParams.get("limit") ?? 1000);
@@ -71,8 +80,8 @@ function antwort(url, req) {
 
 // ---------- Seiten: Adresse und Texte, die nach dem Laden zu sehen sein müssen
 const SEITEN = [
-  ["Startseite", "/", ["Testsammlung", "Top-Mover", "Investiert", "Zum Verkauf: 1 Karte"]],
-  ["Sammlung", "/sammlung", []],
+  ["Startseite", "/", ["Testsammlung", "Top-Mover", "Investiert", "Zum Verkauf: 1 Karte", "Sealed: 1 Produkt, 149,50"]],
+  ["Sammlung", "/sammlung", ["Sealed", "1 Produkt · 149,50"]],
   ["Sets", "/sets", []],
   ["Suche", "/suche", []],
   ["Mehr", "/mehr", ["Meldungen ansehen"]],
@@ -84,10 +93,16 @@ const SEITEN = [
   ["Sammlungseintrag (zum Verkauf)", "/item/item-2", ["Probella", "Geplanter Verkaufspreis"]],
   ["Sammlungseintrag (verkauft)", "/item/item-3", ["Musterion", "Zurück in den Bestand"]],
   ["Kartenseite", "/card/test1-1", ["Testikus", "In die Sammlung"]],
-  ["Set-Seite", "/set/test1", ["Testikus"]],
+  ["Set-Seite", "/set/test1", ["Testikus", "Sealed (2)"]],
   ["Karte hinzufügen", "/karte-hinzufuegen?id=test1-1", ["Hinzufügen"]],
-  ["Investiert", "/investiert", ["Testikus"]],
-  ["Wunschliste", "/wunschliste", []],
+  ["Investiert", "/investiert", ["Testikus", "Test Set Booster Box"]],
+  ["Wunschliste", "/wunschliste", ["Test Set Elite Trainer Box"]],
+  ["Benachrichtigungen", "/benachrichtigungen", ["Testfund 1", "Schnäppchen", "Lohnt sich bis höchstens", "Testfund 3", "Einstellungen"]],
+  ["Sealed suchen", "/sealed-suche", ["Test Set Booster Box", "3 Produkte"]],
+  ["Sealed-Bestand", "/sealed-bestand", ["Test Set Booster Box", "149,50", "+49,50"]],
+  ["Sealed-Produkt", "/sealed/5001", ["Marktpreis", "Deine Einträge", "Bearbeiten"]],
+  ["Sealed-Produkt (Wunschliste)", "/sealed/5002", ["Gekauft? In die Sammlung übernehmen"]],
+  ["Sealed-Produkt (Ausreißerpreis)", "/sealed/5003", ["30,00", "Geöffnet am"]],
   ["Mastersets", "/mastersets", []],
   ["Binder", "/binder-liste", ["Testbinder"]],
 ];
@@ -125,6 +140,7 @@ for (const [name, pfad, texte] of SEITEN) {
   if (new URL(page.url()).pathname === "/login") fehler.push("Unerwartet auf der Anmeldeseite");
   console.log(`${fehler.length ? "✖" : "✔"} ${name} (${pfad})`);
   for (const f of [...new Set(fehler)]) console.log(`    ${f}`);
+  if (process.env.ALLE_BILDER) await page.screenshot({ path: join(process.env.ALLE_BILDER, `${name.replace(/[^\wäöüß]+/gi, "-")}.png`) });
   if (fehler.length) { kaputt++; if (process.env.BILDER) await page.screenshot({ path: join(process.env.BILDER, `${name.replace(/[^\wäöüß]+/gi, "-")}.png`) }); }
   await page.close();
 }

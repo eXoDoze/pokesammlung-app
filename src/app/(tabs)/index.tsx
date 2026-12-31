@@ -7,6 +7,7 @@ import { CardTags } from "../../components/CardTags";
 import { Empty, H, Panel, Pill, Screen, Segmented, Stat, Sub, Thumb, Txt } from "../../components/ui";
 import { HistDay, collectionHistory, fetchItems, itemPriceChange, valuesForItems, verlaufVerlaesslich } from "../../lib/data";
 import { bereinigeName, cardName, cardTags, eur, isoToDe, pct } from "../../lib/labels";
+import { fetchSealed, sealedSumme, sealedWerte, verlaufMitSealed } from "../../lib/sealed";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
 import { useTheme } from "../../lib/theme";
@@ -77,7 +78,7 @@ function GewinnListe({ rows, days }: { rows: GV[]; days: number }) {
 export default function Start() {
   const { active } = useApp();
   const [days, setDays] = useState(7);
-  const [sum, setSum] = useState<{ count: number; invested: number; value: number; pricedValue: number; missing: number; own: number; manual: number; verkaufN: number; verkaufWert: number } | null>(null);
+  const [sum, setSum] = useState<{ count: number; invested: number; value: number; pricedValue: number; missing: number; own: number; manual: number; verkaufN: number; verkaufWert: number; sealedN: number; sealedWert: number } | null>(null);
   const [market, setMarket] = useState<Mover[]>([]);
   const [own, setOwn] = useState<Mover[]>([]);
   const [busy, setBusy] = useState(false);
@@ -102,7 +103,11 @@ export default function Start() {
           if (v && (i.purchase_price != null || i.self_pulled || i.gifted)) pricedValue += v.price * i.quantity;
           if (v) { value += v.price * i.quantity; if (v.kind === "zustand") ownPrice += 1; if (v.kind === "eigen") manual += 1; } else missing += 1;
         }
-        setSum({ count, invested, pricedValue, value, missing, own: ownPrice, manual, verkaufN, verkaufWert });
+        // Sealed-Produkte zählen beim Sammlungswert, bei "Investiert" und bei Gewinn/Verlust mit
+        const sealed = await fetchSealed(active.id).catch(() => []);
+        const sWerte = await sealedWerte(sealed), s = sealedSumme(sealed, sWerte);
+        value += s.wert; invested += s.investiert; pricedValue += s.wertMitKosten;
+        setSum({ count, invested, pricedValue, value, missing, own: ownPrice, manual, verkaufN, verkaufWert, sealedN: s.n, sealedWert: s.wert });
         const ch = await itemPriceChange(items.filter((i) => i.purchase_price != null), days);
         // Gewinn/Verlust = derselbe Wert wie auf der Kartenseite (Wert minus Kaufpreis); die Veränderung im Zeitraum kommt aus der prozentualen Marktpreisänderung
         setGv(items.filter((i) => i.purchase_price != null && vals.get(i.id)).map((i) => {
@@ -112,7 +117,7 @@ export default function Start() {
           return { id: i.id, name: `${i.quantity > 1 ? `${i.quantity}× ` : ""}${cardName(i.cards)}`, image_url: i.cards.image_url, paid: Number(i.purchase_price) * i.quantity, now, diff: now - Number(i.purchase_price) * i.quantity, change };
         }));
         // Balken = Wert der heutigen Sammlung, Linie = Gewinn/Verlust; an allen Tagen dieselben Karten
-        setHist(await collectionHistory(items, vals, 14, 7));
+        setHist(await verlaufMitSealed(await collectionHistory(items, vals, 14, 7), sealed, sWerte));
         const o = await supabase.rpc("collection_movers", { p_collection: active.id, p_days: days, p_limit: 5 });
         setOwn((o.data ?? []) as Mover[]);
       }
@@ -192,6 +197,11 @@ export default function Start() {
                 <Stat label="Gewinn/Verlust ›" value={eur(diff)} color={diff >= 0 ? t.good : t.bad} />
               </Pressable>
             </View>
+            {sum.sealedN > 0 && (
+              <Pressable onPress={() => router.push("/sealed-bestand" as any)} style={{ marginTop: 10 }}>
+                <Sub>📦 Sealed: {sum.sealedN} {sum.sealedN === 1 ? "Produkt" : "Produkte"}, {eur(sum.sealedWert)} (im Sammlungswert enthalten) ›</Sub>
+              </Pressable>
+            )}
             {sum.verkaufN > 0 && (
               <Pressable onPress={() => router.push("/bestand?filter=verkauf" as any)} style={{ marginTop: 10 }}>
                 <Sub>🏷️ Zum Verkauf: {sum.verkaufN} {sum.verkaufN === 1 ? "Karte" : "Karten"}, {eur(sum.verkaufWert)} (im Sammlungswert enthalten) ›</Sub>

@@ -1,7 +1,8 @@
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, Text, View, useWindowDimensions } from "react-native";
-import { Btn, Dropdown, Empty, Field, Screen, CardImg } from "../../components/ui";
+import { Btn, Dropdown, Empty, Field, Screen, CardImg, Segmented } from "../../components/ui";
+import { SealedSuche } from "../../components/SealedSuche";
 import { cardName } from "../../lib/labels";
 import { supabase } from "../../lib/supabase";
 import { hueFor, useTheme } from "../../lib/theme";
@@ -21,7 +22,15 @@ const PAGE = 60;
 const COLS = 3;
 const GAP = 10;
 
+const ARTEN = [{ value: "karten", label: "Karten" }, { value: "sealed", label: "Sealed" }];
+// Suche nach Einzelkarten oder nach Sealed-Produkten (Displays, Boxen, Booster …)
 export default function Suche() {
+  const [was, setWas] = useState("karten");
+  const kopf = <View style={{ marginBottom: 10 }}><Segmented value={was} onChange={setWas} options={ARTEN} /></View>;
+  return was === "sealed" ? <SealedSuche kopf={kopf} /> : <KartenSuche kopf={kopf} />;
+}
+
+function KartenSuche({ kopf }: { kopf: React.ReactNode }) {
   const t = useTheme();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -100,6 +109,7 @@ export default function Suche() {
   return (
     <Screen>
       <View style={{ padding: 16, paddingBottom: 8, maxWidth: 760, width: "100%", alignSelf: "center" }}>
+        {kopf}
         <Field label="" value={q} onChangeText={setQ} placeholder="Name, Nummer (205/165) oder Illustrator" autoCorrect={false} autoCapitalize="none" />
         <Field label="" value={nr} onChangeText={setNr} placeholder="Nummer: Pokédex-Nr. (49), Kartennummer (123/456) oder Code (BW83)" autoCorrect={false} autoCapitalize="characters" />
         <Btn kind="ghost" title="📷 Karte scannen" onPress={() => router.push("/scan")} />

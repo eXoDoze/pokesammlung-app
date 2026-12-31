@@ -3,6 +3,7 @@ import { Tabs, useRouter } from "expo-router";
 import React from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Glocke } from "../../components/Glocke";
 import { useTheme } from "../../lib/theme";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -16,7 +17,7 @@ export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   return (
     <Tabs screenOptions={{
-      headerStyle: { backgroundColor: t.card }, headerTintColor: t.text,
+      headerStyle: { backgroundColor: t.card }, headerTintColor: t.text, headerRight: () => <Glocke />,
       tabBarStyle: { backgroundColor: t.card, borderTopColor: t.line, height: 56 + insets.bottom, paddingTop: 6, paddingBottom: Math.max(insets.bottom, 8) },
       tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
       tabBarActiveTintColor: t.accent, tabBarInactiveTintColor: t.sub,

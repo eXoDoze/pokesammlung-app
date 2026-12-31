@@ -9,6 +9,7 @@ import { HoloFoil } from "../../components/HoloFoil";
 import { bildQuelle, CardImg, Btn, Chip, Field, Panel, Pill, Row, Screen, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, PriceRow, Variant, jaLinkProduct, latestCondPrices, latestPrices, ITEM_SELECT, Item, priceGuideFits, valuesForItems, Value } from "../../lib/data";
 import { CONDITIONS, FINISH_LABEL, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, glanzArt, bereinigeName, ebaySoldUrl, ersatzHinweis, eur, isFirstEd, isShadowless, variantBadge, variantLabel, variantLabels, setTitle, stampLabel } from "../../lib/labels";
+import { kleinanzeigenUrl } from "../../lib/sealed";
 import { useApp } from "../../lib/session";
 import { SUPABASE_URL } from "../../lib/config";
 import { supabase } from "../../lib/supabase";
@@ -304,6 +305,7 @@ export default function CardScreen() {
                 {hv && urlOf(hv) && <Btn kind="ghost" title="Cardmarket (nur Deutschland)" onPress={() => Linking.openURL(urlOf(hv, { germanOnly: true })!)} />}
                 {hv && hc && !hc.fits && urlOf(hv) && <Btn kind="ghost" title="Cardmarket (ohne Filter)" onPress={() => Linking.openURL(cardmarketUrl({ productId: hv.cardmarket_product_id, directUrl: card.cardmarket_url })!)} />}
                 <Btn kind="ghost" title="eBay: verkaufte Artikel" onPress={() => Linking.openURL(ebaySoldUrl(card.name_en ?? cardName(card), card.number, card.sets?.name_en))} />
+                <Btn kind="ghost" title="Bei Kleinanzeigen suchen" onPress={() => Linking.openURL(kleinanzeigenUrl(`pokemon ${cardName(card)} ${card.number ?? ""}`))} />
               </View>
             )}
             {versionCount > 0 && <Line title="Weitere Versionen" sub={`${versionCount} in anderer Sprache oder anderem Set`} onPress={() => router.push(`/card-versions?id=${encodeURIComponent(id)}` as any)} />}

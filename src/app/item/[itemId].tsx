@@ -10,7 +10,8 @@ import { FehlerMelden } from "../../components/FehlerMelden";
 import { FormValues, ItemForm } from "../../components/ItemForm";
 import { bildQuelle, BOOSTER_ICON, Btn, CardImg, Chip, Field, H, Panel, Pill, Row, Screen, Segmented, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, ITEM_SELECT, Item, PriceRow, Value, findCond, latestCondPrices, latestPrices, priceGuideFits, valuesForItems, jaLinkProduct, pickVariant } from "../../lib/data";
-import { ausBesseremZustand, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, glanzArt, bereinigeName, conditionLabel, ersatzHinweis, deToIso, eur, isoToDe, setTitle, todayDe } from "../../lib/labels";
+import { ebaySoldUrl, ausBesseremZustand, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, glanzArt, bereinigeName, conditionLabel, ersatzHinweis, deToIso, eur, isoToDe, setTitle, todayDe } from "../../lib/labels";
+import { kleinanzeigenUrl } from "../../lib/sealed";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
 import { hueFor } from "../../lib/theme";
@@ -298,12 +299,14 @@ export default function ItemScreen() {
               {openBinder && <View style={{ padding: 16 }}><BinderZuweisen itemId={item.id} /></View>}
             </>
           )}
-          <AufklappZeile title="Preise & Cardmarket" sub="Links zu Cardmarket" open={openPreise} onPress={() => setOpenPreise((x) => !x)} />
+          <AufklappZeile title="Preise & Cardmarket" sub="Links zu Cardmarket, eBay und Kleinanzeigen" open={openPreise} onPress={() => setOpenPreise((x) => !x)} />
           {openPreise && (
             <View style={{ padding: 16 }}>
           {url && <Btn kind="ghost" title="Auf Cardmarket ansehen (alle Verkäufer)" onPress={() => Linking.openURL(url)} />}
           {urlDe && <Btn kind="ghost" title="Auf Cardmarket ansehen (nur Deutschland)" onPress={() => Linking.openURL(urlDe)} />}
           {urlPlain && !val && <Btn kind="ghost" title="Auf Cardmarket ansehen (ohne Filter)" onPress={() => Linking.openURL(urlPlain)} />}
+          <Btn kind="ghost" title="eBay: verkaufte Artikel" onPress={() => Linking.openURL(ebaySoldUrl(item.cards.name_en ?? cardName(item.cards), item.cards.number, item.cards.sets?.name_en))} />
+          <Btn kind="ghost" title="Bei Kleinanzeigen suchen" onPress={() => Linking.openURL(kleinanzeigenUrl(`pokemon ${cardName(item.cards)} ${item.cards.number ?? ""}`))} />
             </View>
           )}
           <AufklappZeile title="Fehler melden" sub="Preis, Version, Set, Bild, Sprache … falsch?" open={openFehler} onPress={() => setOpenFehler((x) => !x)} />
