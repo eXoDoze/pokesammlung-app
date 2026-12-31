@@ -6,7 +6,7 @@ import { SealedBild } from "../../components/SealedListe";
 import { Btn, Chip, Field, H, Panel, Pill, Row, Screen, Stat, Sub, Txt } from "../../components/ui";
 import { PriceRow, latestPrices } from "../../lib/data";
 import { LANGUAGES, deToIso, eur, isoToDe, setTitle, todayDe } from "../../lib/labels";
-import { SEALED_PRODUKT_SELECT, SealedItem, SealedProdukt, SprachPreis, ebayVerkauftUrl, kleinanzeigenUrl, mischpreisPasst, sealedArt, sealedCmUrl, sealedPreis, sealedSprachen, sprachPreise, zahlAusText } from "../../lib/sealed";
+import { SEALED_PRODUKT_SELECT, SealedItem, SealedProdukt, SprachPreis, ebayVerkauftUrl, kleinanzeigenUrl, mischpreisPasst, sealedArt, sealedCmUrl, sealedPreis, sealedPreisHolen, sealedSprachen, sprachPreise, zahlAusText } from "../../lib/sealed";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
 import { useTheme } from "../../lib/theme";
@@ -29,17 +29,14 @@ export default function SealedSeite() {
   const [meldung, setMeldung] = useState("");
   const [links, setLinks] = useState(false);
   const [wunschBusy, setWunschBusy] = useState(false);
-  const [zu, setZu] = useState<{ id: string; art: "sold" | "opened"; n: number; preis: string; datum: string } | null>(null);
+  const [zu, setZu] = useState<{ id: string; n: number; preis: string; datum: string } | null>(null);
   const versucht = useRef(new Set<string>());
 
   // Preis genau in dieser Sprache live bei Cardmarket holen
   const holen = useCallback(async (l: string) => {
     versucht.current.add(l); setHolt(l); setMeldung("");
     try {
-      const { data, error } = await supabase.functions.invoke("live-sealed-price", { body: { product_id: pid, language: l } });
-      if (error) throw new Error(error.message);
-      if ((data as any)?.error) throw new Error((data as any).error);
-      if ((data as any)?.price == null) setMeldung(`Auf ${sprachName(l)} gibt es gerade kein Angebot bei Cardmarket.`);
+      if ((await sealedPreisHolen(pid, l)) == null) setMeldung(`Auf ${sprachName(l)} gibt es gerade kein Angebot bei Cardmarket.`);
       setSp(await sprachPreise([pid]));
     } catch (e: any) { setMeldung(`Preis konnte nicht geladen werden: ${e?.message ?? e}`); }
     setHolt(null);
@@ -61,7 +58,7 @@ export default function SealedSeite() {
   useFocusEffect(useCallback(() => { laden(); }, [laden]));
 
   if (!p) return <Screen><Sub style={{ padding: 16 }}>{fehlt || "Lade …"}</Sub></Screen>;
-  const preis = sealedPreis(px), wunsch = items.find((i) => i.status === "wishlist"), bestand = items.filter((i) => i.status === "owned"), weg = items.filter((i) => i.status === "sold" || i.status === "opened"), sprachen = sealedSprachen(p.region);
+  const preis = sealedPreis(px), wunsch = items.find((i) => i.status === "wishlist"), bestand = items.filter((i) => i.status === "owned"), weg = items.filter((i) => i.status === "sold"), sprachen = sealedSprachen(p.region);
   const lang = spr ?? bestand[0]?.language ?? wunsch?.language ?? sprachen[0], name = sprachName(lang), lp = sp?.get(`${pid}|${lang}`), mix = mischpreisPasst(p.region, lang) ? preis : null;
   const wertVon = (i: SealedItem) => (i.manual_value != null ? Number(i.manual_value) : sp?.get(`${pid}|${i.language}`)?.price ?? (mischpreisPasst(p.region, i.language) ? preis : null));
   const pruefen = (error: { message: string } | null) => { if (error) throw new Error(error.message); };
@@ -75,13 +72,13 @@ export default function SealedSeite() {
     });
     setWunschBusy(false);
   };
-  // Verkauft oder geöffnet, auch nur ein Teil der Stückzahl: der Rest bleibt im Bestand
+  // Verkauft, auch nur ein Teil der Stückzahl: der Rest bleibt im Bestand
   const abschliessen = (i: SealedItem) => versuche(async () => {
     if (!zu) return;
     const v = zahlAusText(zu.preis), d = deToIso(zu.datum);
     if (Number.isNaN(v)) throw new Error("Bitte den Preis als Zahl eingeben, z. B. 129,90.");
     if (!d) throw new Error("Bitte das Datum als TT.MM.JJJJ eingeben.");
-    const ende = { status: zu.art, closed_at: d, sold_price: zu.art === "sold" ? v : null };
+    const ende = { status: "sold", closed_at: d, sold_price: v };
     if (zu.n >= i.quantity) pruefen((await supabase.from("sealed_items").update(ende).eq("id", i.id)).error);
     else {
       const { data, error } = await supabase.from("sealed_items").insert({ collection_id: i.collection_id, product_id: i.product_id, language: i.language, quantity: zu.n, purchase_price: i.purchase_price, purchased_at: i.purchased_at, gifted: i.gifted, manual_value: i.manual_value, notes: i.notes, ...ende }).select("id").single();
@@ -91,6 +88,17 @@ export default function SealedSeite() {
     }
     setZu(null); await laden();
   });
+  // Löschen, z. B. weil das Produkt geöffnet wurde. Bei mehreren Stück im Bestand auch nur eins.
+  const loeschen = (i: SealedItem) => {
+    const weg1 = async () => { pruefen((await supabase.from("sealed_items").update({ quantity: i.quantity - 1 }).eq("id", i.id)).error); await laden(); };
+    const alle = async () => { pruefen((await supabase.from("sealed_items").delete().eq("id", i.id)).error); await laden(); };
+    const mehrere = i.quantity > 1 && i.status === "owned";
+    Alert.alert("Eintrag löschen?", mehrere ? `Du hast ${i.quantity}× ${p.name}. Was soll weg?` : `${p.name} wird entfernt. Das lässt sich nicht rückgängig machen.`, [
+      { text: "Abbrechen", style: "cancel" },
+      ...(mehrere ? [{ text: "Nur 1 Stück", onPress: () => versuche(weg1) }] : []),
+      { text: mehrere ? `Alle ${i.quantity}` : "Löschen", style: "destructive" as const, onPress: () => versuche(alle) },
+    ]);
+  };
   const bearbeiten = (i: SealedItem) => router.push(`/sealed-hinzufuegen?id=${pid}&item=${i.id}` as any);
 
   return (
@@ -140,31 +148,32 @@ export default function SealedSeite() {
                   {i.quantity > 1 ? (
                     <><Sub>Wie viele davon?</Sub><Row>{Array.from({ length: Math.min(i.quantity, 10) }, (_, k) => k + 1).map((k) => <Chip key={k} label={k === i.quantity ? `Alle ${k}` : String(k)} on={zu.n === k} onPress={() => setZu({ ...zu, n: k })} />)}{i.quantity > 10 ? <Chip label={`Alle ${i.quantity}`} on={zu.n === i.quantity} onPress={() => setZu({ ...zu, n: i.quantity })} /> : null}</Row></>
                   ) : null}
-                  {zu.art === "sold" ? <Field label="Verkaufspreis pro Stück (€)" value={zu.preis} onChangeText={(x) => setZu({ ...zu, preis: x })} keyboardType="decimal-pad" placeholder="optional" /> : null}
-                  <Field label={zu.art === "sold" ? "Verkauft am (TT.MM.JJJJ)" : "Geöffnet am (TT.MM.JJJJ)"} value={zu.datum} onChangeText={(x) => setZu({ ...zu, datum: x })} />
-                  <Btn title={zu.art === "sold" ? "Als verkauft speichern" : "Als geöffnet speichern"} onPress={() => abschliessen(i)} />
+                  <Field label="Verkaufspreis pro Stück (€)" value={zu.preis} onChangeText={(x) => setZu({ ...zu, preis: x })} keyboardType="decimal-pad" placeholder="optional" />
+                  <Field label="Verkauft am (TT.MM.JJJJ)" value={zu.datum} onChangeText={(x) => setZu({ ...zu, datum: x })} />
+                  <Btn title="Als verkauft speichern" onPress={() => abschliessen(i)} />
                   <Btn kind="ghost" title="Abbrechen" onPress={() => setZu(null)} />
                 </View>
               ) : (
                 <Row>
                   <Chip label="✎ Bearbeiten" onPress={() => bearbeiten(i)} />
-                  <Chip label="Verkauft" onPress={() => setZu({ id: i.id, art: "sold", n: 1, preis: "", datum: todayDe() })} />
-                  <Chip label="Geöffnet" onPress={() => setZu({ id: i.id, art: "opened", n: 1, preis: "", datum: todayDe() })} />
+                  <Chip label="Verkauft" onPress={() => setZu({ id: i.id, n: 1, preis: "", datum: todayDe() })} />
                 </Row>
               )}
+              {zu?.id !== i.id ? <Btn kind="danger" title="Eintrag löschen" onPress={() => loeschen(i)} /> : null}
             </Panel>
           );
         })}
 
-        {weg.length > 0 && <H>Verkauft & geöffnet</H>}
+        {weg.length > 0 && <H>Verkauft</H>}
         {weg.map((i) => (
           <Panel key={i.id} style={{ marginBottom: 10 }}>
             <Txt bold>{i.quantity}× {sprachName(i.language)}</Txt>
-            <Sub>{i.status === "sold" ? `Verkauft${i.sold_price != null ? ` für ${eur(i.sold_price)}${i.quantity > 1 ? " je Stück" : ""}` : ""}` : "Geöffnet"}{i.closed_at ? ` am ${isoToDe(i.closed_at)}` : ""}</Sub>
+            <Sub>Verkauft{i.sold_price != null ? ` für ${eur(i.sold_price)}${i.quantity > 1 ? " je Stück" : ""}` : ""}{i.closed_at ? ` am ${isoToDe(i.closed_at)}` : ""}</Sub>
             <Row>
               <Chip label="Zurück in den Bestand" onPress={() => versuche(async () => { pruefen((await supabase.from("sealed_items").update({ status: "owned", closed_at: null, sold_price: null }).eq("id", i.id)).error); await laden(); })} />
               <Chip label="✎ Bearbeiten" onPress={() => bearbeiten(i)} />
             </Row>
+            <Btn kind="danger" title="Eintrag löschen" onPress={() => loeschen(i)} />
           </Panel>
         ))}
 

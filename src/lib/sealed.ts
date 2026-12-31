@@ -13,7 +13,7 @@ export const sealedArt = (a: string) => SEALED_ART.find((x) => x.value === a) ??
 
 export type SealedTreffer = { product_id: number; name: string; art: string; image_url: string | null; set_id: string | null; set_name: string | null; region: string | null; logo_url: string | null; preis: number | null; ab: number | null; total: number };
 export type SealedProdukt = { product_id: number; name: string; art: string; image_url: string | null; set_id: string | null; region: string | null; sets: { name_de: string | null; name_en: string | null; name_ja: string | null; region: string | null; logo_url: string | null; cover_url: string | null } | null };
-export type SealedStatus = "owned" | "wishlist" | "sold" | "opened";
+export type SealedStatus = "owned" | "wishlist" | "sold";
 export type SealedItem = {
   id: string; collection_id: string; product_id: number; status: SealedStatus; language: string; quantity: number; purchase_price: number | null; purchased_at: string | null; gifted: boolean;
   manual_value: number | null; notes: string | null; sold_price: number | null; closed_at: string | null; created_at: string; sealed_products: SealedProdukt;
@@ -102,6 +102,21 @@ export async function verlaufMitSealed(hist: HistDay[], items: SealedItem[], wer
     });
   }
   return out;
+}
+
+// Preis in einer Sprache live holen. Läuft dieselbe Abfrage schon (z. B. gerade über das ＋ gestartet), wird auf sie gewartet statt doppelt abzufragen.
+const laufend = new Map<string, Promise<number | null>>();
+export function sealedPreisHolen(pid: number, language: string): Promise<number | null> {
+  const k = `${pid}|${language}`, da = laufend.get(k);
+  if (da) return da;
+  const f = (async () => {
+    const { data, error } = await supabase.functions.invoke("live-sealed-price", { body: { product_id: pid, language } });
+    if (error) throw new Error(error.message);
+    if ((data as any)?.error) throw new Error((data as any).error);
+    return (data as any)?.price ?? null;
+  })().finally(() => laufend.delete(k));
+  laufend.set(k, f);
+  return f;
 }
 
 // "129,90" -> 129.9, leer -> null, ungültig -> NaN

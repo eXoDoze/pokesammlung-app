@@ -6,7 +6,7 @@ import { SealedBild } from "../components/SealedListe";
 import { ZielSammlung } from "../components/ZielSammlung";
 import { Btn, Chip, Field, Panel, Row, Screen, Sub, Txt } from "../components/ui";
 import { LANGUAGES, deToIso, isoToDe } from "../lib/labels";
-import { SEALED_PRODUKT_SELECT, SealedItem, SealedProdukt, zahlAusText, sealedArt, sealedSprachen } from "../lib/sealed";
+import { SEALED_PRODUKT_SELECT, SealedItem, SealedProdukt, sealedArt, sealedPreisHolen, sealedSprachen, zahlAusText } from "../lib/sealed";
 import { useApp } from "../lib/session";
 import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
@@ -76,7 +76,7 @@ export default function SealedHinzufuegen() {
       }
       if (r.error) throw new Error(r.error.message);
       // Über das ＋ in der Liste hinzugefügt: Preis dieser Sprache im Hintergrund holen (die Produktseite macht das sonst selbst)
-      if (!alt && !vorgabe && w == null) supabase.functions.invoke("live-sealed-price", { body: { product_id: pid, language: lang } }).catch(() => {});
+      if (!alt && !vorgabe && w == null) sealedPreisHolen(pid, lang).catch(() => {});
       if (!alt) Alert.alert("Hinzugefügt", `${n}× ${p.name} liegt jetzt in „${target.name}“.`);
       if (router.canGoBack()) router.back(); else router.replace(`/sealed/${pid}` as any);
     } catch (e: any) { setErr(`Speichern hat nicht geklappt: ${e?.message ?? e}`); setBusy(false); }

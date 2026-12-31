@@ -8,7 +8,7 @@ import { SealedItem, SealedWert, fetchSealed, sealedArt, sealedSumme, sealedWert
 import { useApp } from "../lib/session";
 import { useTheme } from "../lib/theme";
 
-// Eigene Sealed-Produkte: Bestand sowie verkaufte und geöffnete
+// Eigene Sealed-Produkte: Bestand und verkaufte
 export default function SealedBestand() {
   const { active } = useApp();
   const router = useRouter();
@@ -23,7 +23,7 @@ export default function SealedBestand() {
   const laden = useCallback(async () => {
     if (!active) return;
     setBusy(true); setErr("");
-    try { const l = await fetchSealed(active.id, ansicht === "owned" ? ["owned"] : ["sold", "opened"]); setWerte(await sealedWerte(l)); setItems(l); }
+    try { const l = await fetchSealed(active.id, ansicht === "owned" ? ["owned"] : ["sold"]); setWerte(await sealedWerte(l)); setItems(l); }
     catch (e: any) { setErr(e?.message ?? "Laden hat nicht geklappt"); }
     finally { setBusy(false); }
   }, [active, ansicht]);
@@ -37,7 +37,7 @@ export default function SealedBestand() {
       <FlatList data={liste} keyExtractor={(i) => i.id} contentContainerStyle={{ padding: 16, maxWidth: 760, width: "100%", alignSelf: "center" }} refreshControl={<RefreshControl refreshing={busy} onRefresh={laden} />}
         ListHeaderComponent={
           <View style={{ marginBottom: 10 }}>
-            <Segmented value={ansicht} onChange={(v) => setAnsicht(v as "owned" | "zu")} options={[{ value: "owned", label: "Bestand" }, { value: "zu", label: "Verkauft & geöffnet" }]} />
+            <Segmented value={ansicht} onChange={(v) => setAnsicht(v as "owned" | "zu")} options={[{ value: "owned", label: "Bestand" }, { value: "zu", label: "Verkauft" }]} />
             {ansicht === "owned" && items.length > 0 && (
               <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
                 <Stat label="Wert" value={eur(s.wert)} /><Stat label="Investiert" value={eur(s.investiert)} /><Stat label="Gewinn/Verlust" value={eur(gewinn)} color={gewinn >= 0 ? t.good : t.bad} />
@@ -47,10 +47,10 @@ export default function SealedBestand() {
             <Btn title="＋ Sealed-Produkt hinzufügen" onPress={() => router.push("/sealed-suche" as any)} />
           </View>
         }
-        ListEmptyComponent={<Empty text={busy ? "Lade …" : err || (ansicht === "owned" ? "Noch keine Sealed-Produkte. Suche oben ein Display, eine Box oder einen Booster und füge es hinzu." : "Noch nichts verkauft oder geöffnet.")} />}
+        ListEmptyComponent={<Empty text={busy ? "Lade …" : err || (ansicht === "owned" ? "Noch keine Sealed-Produkte. Suche oben ein Display, eine Box oder einen Booster und füge es hinzu." : "Noch nichts verkauft.")} />}
         renderItem={({ item: i }) => {
           const w = werte.get(i.id), kosten = i.gifted ? 0 : i.purchase_price;
-          const jetzt = i.status === "sold" ? (i.sold_price != null ? Number(i.sold_price) * i.quantity : null) : i.status === "opened" ? null : w ? w.price * i.quantity : null;
+          const jetzt = i.status === "sold" ? (i.sold_price != null ? Number(i.sold_price) * i.quantity : null) : w ? w.price * i.quantity : null;
           const g = jetzt != null && kosten != null ? jetzt - Number(kosten) * i.quantity : null;
           return (
             <Pressable onPress={() => router.push(`/sealed/${i.product_id}` as any)} style={{ flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: t.card, borderColor: t.line, borderWidth: 1, borderRadius: 18, padding: 12, marginBottom: 10 }}>
@@ -60,7 +60,7 @@ export default function SealedBestand() {
                 <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
                   <Pill label={sealedArt(i.sealed_products.art).label} tone="accent" /><Pill label={i.language.toUpperCase()} />
                   {i.gifted ? <Pill label="🎁 geschenkt" tone="good" /> : null}
-                  {i.status !== "owned" ? <Pill label={`${i.status === "sold" ? "Verkauft" : "Geöffnet"}${i.closed_at ? ` ${isoToDe(i.closed_at)}` : ""}`} /> : null}
+                  {i.status !== "owned" ? <Pill label={`Verkauft${i.closed_at ? ` ${isoToDe(i.closed_at)}` : ""}`} /> : null}
                 </View>
               </View>
               <View style={{ alignItems: "flex-end" }}>

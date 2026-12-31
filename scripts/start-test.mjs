@@ -52,7 +52,7 @@ const SEALED_PREISE = [1, 2, 3].flatMap((n) => Array.from({ length: 32 }, (_, d)
 const SPRACHPREISE = [{ product_id: 5001, language: "de", price: 140, sample_size: 12, fetched_at: tag(1) }, { product_id: 5001, language: "en", price: 210, sample_size: 9, fetched_at: tag(1) }];
 const GLOCKE = (n, art, extra) => ({ id: `bn-${n}`, user_id: "nutzer-1", schluessel: `k${n}`, art, titel: `Testfund ${n}`, text: "Testangebot", urteil: "gut", preis: 50, versand: 5, vergleich: 80, vergleich_quelle: "Ø-Preis", max_gebot: null, auktion: false, gebote: null, endet_am: null, hinweise: [], bild_url: null, url: "https://example.com", card_id: "test1-1", item_id: null, sealed_id: null, product_id: 1001, gelesen_am: null, geprueft_am: tag(0), created_at: tag(0), ...extra });
 const TABELLEN = {
-  sealed_prices: SPRACHPREISE, sealed_products: SEALED_PRODUKTE, sealed_items: [SEALED_ITEM(1, 1, {}), SEALED_ITEM(2, 2, { status: "wishlist", purchase_price: null }), SEALED_ITEM(3, 3, { status: "opened", closed_at: "2026-12-01" })],
+  sealed_prices: SPRACHPREISE, sealed_products: SEALED_PRODUKTE, sealed_items: [SEALED_ITEM(1, 1, {}), SEALED_ITEM(2, 2, { status: "wishlist", purchase_price: null }), SEALED_ITEM(3, 3, { status: "sold", sold_price: 45, closed_at: "2026-12-01" })],
   benachrichtigungen: [GLOCKE(1, "ebay_wunsch", { auktion: true, gebote: 3, endet_am: tag(-0.1), max_gebot: 67, urteil: "schnaeppchen", hinweise: ["Gebot kann noch steigen"] }), GLOCKE(2, "ebay_schnaeppchen", { hinweise: ["Auffällig billig: Fotos genau prüfen, Fälschung möglich"] }), GLOCKE(3, "preisfall", { versand: null, url: null }), GLOCKE(4, "ebay_wunsch", { titel: "Beendete Auktion", auktion: true, endet_am: tag(1) })],
   benachrichtigung_einstellungen: [],
   fehlermeldungen: [MELDUNG(1, {}), MELDUNG(2, { status: "erledigt", antwort: "Testantwort: Preis korrigiert.", bearbeitet_am: tag(1) }), MELDUNG(3, { user_id: "nutzer-2", text: "Fremde Meldung", status: "rueckfrage", antwort: "Welche Version meinst du?", bearbeitet_am: tag(1), verlauf: [{ von: "claude", text: "Erste Rückfrage", am: tag(2) }, { von: "nutzer", text: "Erste Antwort", am: tag(2) }] }),
@@ -103,9 +103,9 @@ const SEITEN = [
   ["Sealed hinzufügen", "/sealed-hinzufuegen?id=5001&lang=en", ["Test Set Booster Box", "Kaufpreis pro Stück", "Hinzufügen"]],
   ["Sealed bearbeiten", "/sealed-hinzufuegen?id=5001&item=sealed-1", ["Speichern", "Eintrag löschen"]],
   ["Sealed-Bestand", "/sealed-bestand", ["Test Set Booster Box", "140,00", "+40,00", "ab, DE"]],
-  ["Sealed-Produkt", "/sealed/5001", ["Günstigstes Angebot auf Deutsch", "140,00", "In deiner Sammlung", "Bearbeiten", "Weiteres hinzufügen"]],
+  ["Sealed-Produkt", "/sealed/5001", ["Günstigstes Angebot auf Deutsch", "140,00", "In deiner Sammlung", "Bearbeiten", "Weiteres hinzufügen", "Eintrag löschen"]],
   ["Sealed-Produkt (Wunschliste)", "/sealed/5002", ["Gekauft? In die Sammlung", "Auf der Wunschliste"]],
-  ["Sealed-Produkt (Ausreißerpreis)", "/sealed/5003", ["30,00", "Geöffnet am"]],
+  ["Sealed-Produkt (Ausreißerpreis)", "/sealed/5003", ["30,00", "Verkauft für 45,00"]],
   ["Mastersets", "/mastersets", []],
   ["Binder", "/binder-liste", ["Testbinder"]],
 ];
