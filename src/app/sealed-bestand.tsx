@@ -65,7 +65,7 @@ export default function SealedBestand() {
               </View>
               <View style={{ alignItems: "flex-end" }}>
                 <Txt bold>{eur(jetzt)}</Txt>
-                {w?.eigen && i.status === "owned" ? <Sub>von Hand</Sub> : null}
+                {i.status === "owned" ? <Sub>{!w ? "Preis folgt" : w.quelle === "eigen" ? "von Hand" : w.quelle === "sprache" ? `ab, ${i.language.toUpperCase()}` : "Ø alle Sprachen"}</Sub> : null}
                 {g != null ? <Pill label={`${g >= 0 ? "+" : ""}${eur(g)}`} tone={g >= 0 ? "good" : "bad"} /> : null}
               </View>
             </Pressable>

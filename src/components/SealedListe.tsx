@@ -34,7 +34,7 @@ export function SealedListe({ rows, leer, kopf, fuss, onEnde }: { rows: SealedTr
             <Sub numberOfLines={1}>{sealedArt(r.art).label}{r.set_name ? ` · ${r.set_name}` : ""}</Sub>
           </View>
           <View style={{ alignItems: "flex-end" }}>
-            <Txt bold>{eur(r.preis)}</Txt>
+            <Txt bold>{r.preis != null ? `Ø ${eur(r.preis)}` : "–"}</Txt>
             {r.ab != null ? <Sub>ab {eur(r.ab)}</Sub> : null}
           </View>
         </Pressable>

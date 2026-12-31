@@ -49,9 +49,10 @@ const SEALED = (n, art, name, extra) => ({ product_id: 5000 + n, name, art, imag
 const SEALED_PRODUKTE = [SEALED(1, "display", "Test Set Booster Box"), SEALED(2, "etb", "Test Set Elite Trainer Box"), SEALED(3, "tin", "Testikus Tin", { set_id: null, sets: null, region: null, expansion_id: null })];
 const SEALED_ITEM = (n, k, extra) => ({ id: `sealed-${n}`, collection_id: "sammlung-1", product_id: 5000 + k, status: "owned", language: "de", quantity: 1, purchase_price: 100, purchased_at: null, gifted: false, manual_value: null, notes: null, sold_price: null, closed_at: null, created_at: tag(5), sealed_products: SEALED_PRODUKTE[k - 1], ...extra });
 const SEALED_PREISE = [1, 2, 3].flatMap((n) => Array.from({ length: 32 }, (_, d) => ({ cardmarket_product_id: 5000 + n, snapshot_date: tag(31 - d).slice(0, 10), source: "cardmarket_file", trend: 150, avg7: n === 3 ? 900 : 149.5, avg30: n === 3 ? 30 : 150, low: 120, avg1: 150, avg: 150, trend_foil: null, low_foil: null })));
+const SPRACHPREISE = [{ product_id: 5001, language: "de", price: 140, sample_size: 12, fetched_at: tag(1) }, { product_id: 5001, language: "en", price: 210, sample_size: 9, fetched_at: tag(1) }];
 const GLOCKE = (n, art, extra) => ({ id: `bn-${n}`, user_id: "nutzer-1", schluessel: `k${n}`, art, titel: `Testfund ${n}`, text: "Testangebot", urteil: "gut", preis: 50, versand: 5, vergleich: 80, vergleich_quelle: "Ø-Preis", max_gebot: null, auktion: false, gebote: null, endet_am: null, hinweise: [], bild_url: null, url: "https://example.com", card_id: "test1-1", item_id: null, sealed_id: null, product_id: 1001, gelesen_am: null, geprueft_am: tag(0), created_at: tag(0), ...extra });
 const TABELLEN = {
-  sealed_products: SEALED_PRODUKTE, sealed_items: [SEALED_ITEM(1, 1, {}), SEALED_ITEM(2, 2, { status: "wishlist", purchase_price: null }), SEALED_ITEM(3, 3, { status: "opened", closed_at: "2026-12-01" })],
+  sealed_prices: SPRACHPREISE, sealed_products: SEALED_PRODUKTE, sealed_items: [SEALED_ITEM(1, 1, {}), SEALED_ITEM(2, 2, { status: "wishlist", purchase_price: null }), SEALED_ITEM(3, 3, { status: "opened", closed_at: "2026-12-01" })],
   benachrichtigungen: [GLOCKE(1, "ebay_wunsch", { auktion: true, gebote: 3, endet_am: tag(-0.1), max_gebot: 67, urteil: "schnaeppchen", hinweise: ["Gebot kann noch steigen"] }), GLOCKE(2, "ebay_schnaeppchen", { hinweise: ["Auffällig billig: Fotos genau prüfen, Fälschung möglich"] }), GLOCKE(3, "preisfall", { versand: null, url: null }), GLOCKE(4, "ebay_wunsch", { titel: "Beendete Auktion", auktion: true, endet_am: tag(1) })],
   benachrichtigung_einstellungen: [],
   fehlermeldungen: [MELDUNG(1, {}), MELDUNG(2, { status: "erledigt", antwort: "Testantwort: Preis korrigiert.", bearbeitet_am: tag(1) }), MELDUNG(3, { user_id: "nutzer-2", text: "Fremde Meldung", status: "rueckfrage", antwort: "Welche Version meinst du?", bearbeitet_am: tag(1), verlauf: [{ von: "claude", text: "Erste Rückfrage", am: tag(2) }, { von: "nutzer", text: "Erste Antwort", am: tag(2) }] }),
@@ -80,8 +81,8 @@ function antwort(url, req) {
 
 // ---------- Seiten: Adresse und Texte, die nach dem Laden zu sehen sein müssen
 const SEITEN = [
-  ["Startseite", "/", ["Testsammlung", "Top-Mover", "Investiert", "Zum Verkauf: 1 Karte", "Sealed: 1 Produkt, 149,50"]],
-  ["Sammlung", "/sammlung", ["Sealed", "1 Produkt · 149,50"]],
+  ["Startseite", "/", ["Testsammlung", "Top-Mover", "Investiert", "Zum Verkauf: 1 Karte", "Sealed: 1 Produkt, 140,00"]],
+  ["Sammlung", "/sammlung", ["Sealed", "1 Produkt · 140,00"]],
   ["Sets", "/sets", []],
   ["Suche", "/suche", []],
   ["Mehr", "/mehr", ["Meldungen ansehen"]],
@@ -99,9 +100,9 @@ const SEITEN = [
   ["Wunschliste", "/wunschliste", ["Test Set Elite Trainer Box"]],
   ["Benachrichtigungen", "/benachrichtigungen", ["Testfund 1", "Schnäppchen", "Lohnt sich bis höchstens", "Testfund 3", "Einstellungen"]],
   ["Sealed suchen", "/sealed-suche", ["Test Set Booster Box", "3 Produkte"]],
-  ["Sealed-Bestand", "/sealed-bestand", ["Test Set Booster Box", "149,50", "+49,50"]],
-  ["Sealed-Produkt", "/sealed/5001", ["Marktpreis", "Deine Einträge", "Bearbeiten"]],
-  ["Sealed-Produkt (Wunschliste)", "/sealed/5002", ["Gekauft? In die Sammlung übernehmen"]],
+  ["Sealed-Bestand", "/sealed-bestand", ["Test Set Booster Box", "140,00", "+40,00", "ab, DE"]],
+  ["Sealed-Produkt", "/sealed/5001", ["Marktpreis", "Günstigstes Angebot auf Deutsch", "140,00", "Deine Einträge", "Bearbeiten"]],
+  ["Sealed-Produkt (Wunschliste)", "/sealed/5002", ["Gekauft? In die Sammlung übernehmen", "Vorläufig: Durchschnitt"]],
   ["Sealed-Produkt (Ausreißerpreis)", "/sealed/5003", ["30,00", "Geöffnet am"]],
   ["Mastersets", "/mastersets", []],
   ["Binder", "/binder-liste", ["Testbinder"]],

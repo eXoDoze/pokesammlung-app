@@ -1,5 +1,6 @@
 import type { HistDay, PriceRow } from "./data";
 import { latestPrices, verlaufVerlaesslich } from "./data";
+import { langsForRegion } from "./labels";
 import { supabase } from "./supabase";
 
 // Sealed-Produkte (Displays, Top-Trainer-Boxen, Booster …): eigener Katalog und eigene Einträge, getrennt von den Einzelkarten.
@@ -37,13 +38,35 @@ export function sealedPreis(r: Pick<PriceRow, "avg7" | "avg30" | "trend" | "low"
   if (a7 && a30 && (a7 > a30 * 2 || a7 < a30 / 2)) return a30;
   return a7 || a30 || Number(r.trend) || Number(r.low) || null;
 }
-export type SealedWert = { price: number; eigen: boolean } | null;
+// Sprachen, in denen es ein Produkt geben kann. Japanische Produkte gibt es bei Cardmarket auch auf Koreanisch; ist die Region unbekannt, stehen alle zur Wahl.
+export const sealedSprachen = (region: string | null | undefined): string[] => (region ? langsForRegion(region) : ["de", "en", "ja", "ko", "zh-cn", "fr", "it", "es", "pt"]);
+// Der Durchschnitt aus der Tagesdatei mischt alle Sprachen eines Produkts. Koreanische und chinesische Ware ist deutlich günstiger: dort wäre er falsch,
+// außer das Produkt gibt es nur in dieser Sprache.
+export const mischpreisPasst = (region: string | null | undefined, sprache: string) =>
+  !["ko", "zh-cn", "zh-tw"].includes(sprache) || langsForRegion(region ?? "international").every((s) => s === sprache);
+export type SprachPreis = { price: number; fetched_at: string; sample_size: number | null };
+// Jüngster Preis je Produkt und Sprache (Schlüssel "Produkt|Sprache"), höchstens 45 Tage alt. null = Sprachpreise nicht verfügbar
+export async function sprachPreise(ids: number[]): Promise<Map<string, SprachPreis> | null> {
+  const map = new Map<string, SprachPreis>(), alle = [...new Set(ids)];
+  for (let k = 0; k < alle.length; k += 50) {
+    const { data, error } = await supabase.from("sealed_prices").select("product_id,language,price,fetched_at,sample_size").in("product_id", alle.slice(k, k + 50))
+      .gte("fetched_at", new Date(Date.now() - 45 * 86400000).toISOString()).order("fetched_at", { ascending: false }).limit(1000);
+    if (error) return null;
+    for (const r of (data ?? []) as any[]) { const s = `${r.product_id}|${r.language}`; if (!map.has(s)) map.set(s, { price: Number(r.price), fetched_at: r.fetched_at, sample_size: r.sample_size }); }
+  }
+  return map;
+}
+// quelle: eigen = von Hand, sprache = günstigstes Angebot in genau dieser Sprache, misch = Durchschnitt über alle Sprachen (vorläufig)
+export type SealedWert = { price: number; eigen: boolean; quelle: "eigen" | "sprache" | "misch"; at?: string } | null;
 export async function sealedWerte(items: SealedItem[]): Promise<Map<string, SealedWert>> {
-  const px = items.length ? await latestPrices(items.map((i) => Number(i.product_id))) : new Map<number, PriceRow>();
+  const ids = items.map((i) => Number(i.product_id));
+  const [px, sp] = items.length ? await Promise.all([latestPrices(ids), sprachPreise(ids)]) : [new Map<number, PriceRow>(), null];
   return new Map<string, SealedWert>(items.map((i): [string, SealedWert] => {
-    if (i.manual_value != null) return [i.id, { price: Number(i.manual_value), eigen: true }];
-    const p = sealedPreis(px.get(Number(i.product_id)));
-    return [i.id, p != null ? { price: p, eigen: false } : null];
+    if (i.manual_value != null) return [i.id, { price: Number(i.manual_value), eigen: true, quelle: "eigen" }];
+    const s = sp?.get(`${i.product_id}|${i.language}`);
+    if (s) return [i.id, { price: s.price, eigen: false, quelle: "sprache", at: s.fetched_at }];
+    const p = mischpreisPasst(i.sealed_products?.region, i.language) ? sealedPreis(px.get(Number(i.product_id))) : null;
+    return [i.id, p != null ? { price: p, eigen: false, quelle: "misch" } : null];
   }));
 }
 export function sealedSumme(items: SealedItem[], werte: Map<string, SealedWert>) {
