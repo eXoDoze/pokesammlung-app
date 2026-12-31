@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import { Alert, FlatList, Linking, Pressable, RefreshControl, View } from "react-native";
 import { AufklappBox, AufklappZeile } from "../components/Aufklapp";
+import { EbayFeedback, ebayBewerten } from "../components/EbayFeedback";
 import { Btn, Chip, Empty, Field, Pill, Row, Screen, Sub, Thumb, Txt } from "../components/ui";
 import { LANGUAGES, cardmarketUrl, cmLanguage, conditionLabel, eur, reverseAusblenden, reverseFilterApplies, variantLabel, variantLabels } from "../lib/labels";
 import { sealedCmUrl } from "../lib/sealed";
@@ -38,6 +39,8 @@ export default function Benachrichtigungen() {
   const [e, setE] = useState<Einst>(STANDARD);
   const [text, setText] = useState({ pf: "15", ab: "100", bis: "60" });
   const [speichert, setSpeichert] = useState(false);
+  const [fbOffen, setFbOffen] = useState<string | null>(null); // Angebot, zu dem gerade Feedback gegeben wird
+  const [gelobt, setGelobt] = useState<string[]>([]);
 
   const laden = useCallback(async () => {
     if (!nutzer) return;
@@ -77,7 +80,10 @@ export default function Benachrichtigungen() {
     if (ziel) Linking.openURL(ziel);
   };
   const karte = (r: Meldung) => { gelesen([r.id]); router.push((r.sealed_id ? `/sealed/${r.sealed_id}` : r.item_id ? `/item/${r.item_id}?bearbeiten=1` : `/card/${encodeURIComponent(r.card_id ?? "")}`) as any); };
-  const entfernen = async (r: Meldung) => { setRows((l) => l.filter((x) => x.id !== r.id)); await supabase.from("benachrichtigungen").delete().eq("id", r.id); };
+  const entfernen = async (r: Meldung, bewertet = false) => {
+    // eBay-Angebote merken, sonst findet die nächste Suche sie gleich wieder
+    if (r.art.startsWith("ebay") && !bewertet) { try { await ebayBewerten(r, "ausgeblendet"); } catch { /* Entfernen soll trotzdem gehen */ } }
+    setRows((l) => l.filter((x) => x.id !== r.id)); await supabase.from("benachrichtigungen").delete().eq("id", r.id); };
   const speichern = async () => {
     const z = (s: string) => Number(s.replace(",", ".")), pf = Math.round(z(text.pf)), ab = z(text.ab), bis = z(text.bis);
     if (!(pf >= 5 && pf <= 80)) return Alert.alert("Bitte prüfen", "Preisfall: Bitte einen Wert zwischen 5 und 80 Prozent eingeben.");
@@ -140,7 +146,7 @@ export default function Benachrichtigungen() {
                 <View style={{ flex: 1 }}>
                   <Sub>{ART[r.art]} · {wann(ebay ? r.geprueft_am : r.created_at)}</Sub>
                   <Txt bold numberOfLines={2}>{r.titel}</Txt>
-                  {i ? <View style={{ flexDirection: "row", flexWrap: "wrap" }}><Pill label={version(i)} tone="accent" /><Pill label={ebay ? `Gesucht: ab ${conditionLabel(i.condition)}` : conditionLabel(r.zustand ?? i.condition)} tone="accent" />{ebay && !r.sprache ? null : <Pill label={LANGUAGES.find((l) => l.code === (r.sprache ?? i.language))?.label ?? i.language} tone="accent" />}</View> : null}
+                  {i ? <View style={{ flexDirection: "row", flexWrap: "wrap" }}><Pill label={version(i)} tone="accent" /><Pill label={ebay ? `Gesucht: ab ${conditionLabel(i.condition)}${r.zustand ? ` · laut eBay ${conditionLabel(r.zustand)}` : ""}` : conditionLabel(r.zustand ?? i.condition)} tone="accent" />{ebay && !r.sprache ? null : <Pill label={LANGUAGES.find((l) => l.code === (r.sprache ?? i.language))?.label ?? i.language} tone="accent" />}</View> : null}
                   {r.text ? <Sub numberOfLines={6}>{r.text}</Sub> : null}
                   <Txt bold style={{ fontSize: 18, marginTop: 4 }}>{eur(ebay ? gesamt : r.preis)}{pz != null && pz > 0 ? `  (−${pz} %)` : ""}</Txt>
                   <Sub>{ebay ? `${r.auktion ? "Aktuelles Gebot" : "Sofortkauf"} ${eur(r.preis)}${r.versand != null ? ` + ${eur(r.versand)} Versand` : ""} · ` : ""}{r.vergleich != null ? (ebay ? `Vergleich: ${eur(r.vergleich)} (Cardmarket, ${r.vergleich_quelle ?? ""})` : `${(r.vergleich_quelle ?? "Vergleich").replace(/^./, (c) => c.toUpperCase())}: ${eur(r.vergleich)}`) : ""}{!ebay ? `\nGeprüft ${wann(r.geprueft_am)}${r.angebote ? ` · ${r.angebote} ${r.angebote === 1 ? "Angebot" : "Angebote"}` : ""}` : ""}</Sub>
@@ -158,6 +164,9 @@ export default function Benachrichtigungen() {
                 <View style={{ flex: 1 }}><Btn kind="ghost" title={r.item_id ? "Bearbeiten" : "In der App"} onPress={() => karte(r)} /></View>
                 <Btn kind="ghost" title="✕" onPress={() => entfernen(r)} />
               </View>
+              {ebay ? (gelobt.includes(r.id) ? <Sub style={{ marginTop: 8 }}>👍 Danke, dein Feedback ist gespeichert.</Sub>
+                : fbOffen === r.id ? <EbayFeedback r={r} onFertig={async (g) => { setFbOffen(null); if (g === "gut") setGelobt((l) => [...l, r.id]); else await entfernen(r, true); }} />
+                : <Btn kind="ghost" title="💬 Feedback geben" onPress={() => setFbOffen(r.id)} />) : null}
             </View>
           );
         }}

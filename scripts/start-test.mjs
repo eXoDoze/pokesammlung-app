@@ -101,7 +101,7 @@ const SEITEN = [
   ["Investiert", "/investiert", ["Testikus", "Test Set Booster Box"]],
   ["Wunsch bearbeiten", "/item/item-4?bearbeiten=1", ["Wunsch ändern", "mindestens", "Welche Version?", "Sprachen (mehrere möglich)", "Englisch: 9,75", "Deutsch: 12,50", "Auch auf Japanisch suchen?", "Testset Japan", "Wunsch speichern", "Gekauft? In die Sammlung"]],
   ["Wunschliste", "/wunschliste", ["Test Set Elite Trainer Box", "Testikus", "DE/EN", "9,75"]],
-  ["Benachrichtigungen", "/benachrichtigungen", ["Testfund 1", "Schnäppchen", "Lohnt sich bis höchstens", "Testfund 3", "Near Mint", "Nächstes Angebot: 80,00", "Bearbeiten", "Einstellungen"]],
+  ["Benachrichtigungen", "/benachrichtigungen", ["Testfund 1", "Schnäppchen", "Lohnt sich bis höchstens", "Testfund 3", "Near Mint", "Nächstes Angebot: 80,00", "Bearbeiten", "Einstellungen", "Feedback geben"]],
   ["Sealed suchen", "/sealed-suche", ["Test Set Booster Box", "3 Produkte", "Japanisch", "Koreanisch"]],
   ["Sealed-Produkt (Englisch vorgewählt)", "/sealed/5001?lang=en", ["Günstigstes Angebot auf Englisch", "210,00"]],
   ["Sealed hinzufügen", "/sealed-hinzufuegen?id=5001&lang=en", ["Test Set Booster Box", "Kaufpreis pro Stück", "Hinzufügen"]],
