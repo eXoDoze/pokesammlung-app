@@ -70,6 +70,7 @@ function Gate() {
       <Stack.Screen name="benachrichtigungen" options={{ title: "Benachrichtigungen" }} />
       <Stack.Screen name="sealed/[sealedId]" options={{ title: "Sealed" }} />
       <Stack.Screen name="sealed-suche" options={{ title: "Sealed suchen" }} />
+      <Stack.Screen name="sealed-hinzufuegen" options={{ title: "Zur Sammlung hinzufügen" }} />
       <Stack.Screen name="sealed-bestand" options={{ title: "Sealed" }} />
       <Stack.Screen name="wunschliste" options={{ title: "Wunschliste" }} />
       <Stack.Screen name="karte-hinzufuegen" options={{ title: "Zur Sammlung hinzufügen" }} />

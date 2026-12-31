@@ -44,7 +44,7 @@ export default function SealedBestand() {
               </View>
             )}
             <View style={{ marginTop: 10 }}>{items.length > 5 ? <Field label="" value={q} onChangeText={setQ} placeholder="In meinen Sealed-Produkten suchen" /> : null}</View>
-            <Btn kind="ghost" title="Sealed-Produkt suchen und hinzufügen" onPress={() => router.push("/sealed-suche" as any)} />
+            <Btn title="＋ Sealed-Produkt hinzufügen" onPress={() => router.push("/sealed-suche" as any)} />
           </View>
         }
         ListEmptyComponent={<Empty text={busy ? "Lade …" : err || (ansicht === "owned" ? "Noch keine Sealed-Produkte. Suche oben ein Display, eine Box oder einen Booster und füge es hinzu." : "Noch nichts verkauft oder geöffnet.")} />}

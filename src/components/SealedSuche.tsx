@@ -40,7 +40,7 @@ export function SealedSuche({ kopf }: { kopf: React.ReactNode }) {
           <Dropdown label="Produktart" value={art} options={[{ value: "all", label: "Alle Arten" }, ...SEALED_ART.map((a) => ({ value: a.value, label: `${a.icon} ${a.label}` }))]} onChange={setArt} />
           <Dropdown label="Sprache" value={region} options={REGIONEN} onChange={setRegion} />
         </View>
-        {rows.length ? <Sub style={{ marginTop: 6 }}>{total.toLocaleString("de-DE")} {total === 1 ? "Produkt" : "Produkte"} · Ø-Preise über alle Sprachen, den Preis je Sprache siehst du im Produkt</Sub> : null}
+        {rows.length ? <Sub style={{ marginTop: 6 }}>{total.toLocaleString("de-DE")} {total === 1 ? "Produkt" : "Produkte"} · Ø-Preis über alle Sprachen. Antippen für den Preis in deiner Sprache, ＋ zum Hinzufügen.</Sub> : null}
       </View>
       <SealedListe rows={rows} leer={busy ? "Suche …" : err ? `Fehler: ${err}` : "Kein Sealed-Produkt gefunden."} onEnde={() => { if (!busy && rows.length && rows.length < total) laden(rows.length); }}
         fuss={busy && rows.length ? <ActivityIndicator color={t.accent} style={{ marginVertical: 16 }} /> : null} />

@@ -104,6 +104,9 @@ export async function verlaufMitSealed(hist: HistDay[], items: SealedItem[], wer
   return out;
 }
 
+// "129,90" -> 129.9, leer -> null, ungültig -> NaN
+export const zahlAusText = (s: string) => { const n = Number(s.trim().replace(",", ".")); return s.trim() === "" ? null : Number.isFinite(n) && n >= 0 ? n : NaN; };
+
 export const sealedCmUrl = (pid: number, languageId?: number | null, nurDe?: boolean) =>
   `https://www.cardmarket.com/de/Pokemon/Products?idProduct=${pid}${languageId ? `&language=${languageId}` : ""}${nurDe ? "&sellerCountry=7" : ""}`;
 export const ebayVerkauftUrl = (q: string) => `https://www.ebay.de/sch/i.html?_nkw=${encodeURIComponent(q)}&LH_Sold=1&LH_Complete=1`;
