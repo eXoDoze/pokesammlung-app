@@ -150,15 +150,25 @@ export function reverseFilterApplies(finish: string | null | undefined, variants
   return finish === "reverse_holo" && (variants ?? []).some((v) => v.finish !== "reverse_holo");
 }
 
+// Normale/Holo-Karte, deren Cardmarket-Produkt auch die Reverse Holo enthält: dort müssen Reverse-Angebote ausgefiltert werden, sonst steht evtl. die falsche oben
+export function reverseAusblenden(v: { finish: string; cardmarket_product_id?: number | null } | null | undefined, variants: { finish: string; cardmarket_product_id?: number | null }[] | null | undefined) {
+  return !!v && v.finish !== "reverse_holo" && !!v.cardmarket_product_id && (variants ?? []).some((x) => x.finish === "reverse_holo" && Number(x.cardmarket_product_id) === Number(v.cardmarket_product_id));
+}
+
 // Sets, die es bei Cardmarket nur auf Englisch gibt (US-Promos). Für sie darf der Link nie nach Deutsch filtern,
 // sonst zeigt Cardmarket keine Angebote. Weitere Sets hier ergänzen (Set-Kennung wie in der Datenbank).
 export const ENGLISH_ONLY_SETS = new Set(["np", "basep"]);
 export const cmLanguage = (setId: string | null | undefined, code: string) => (setId && ENGLISH_ONLY_SETS.has(setId) ? "en" : code);
 
+// Neue Wünsche: gesucht wird mindestens dieser Zustand (Good oder besser); lässt sich je Wunsch ändern
+export const WUNSCH_ZUSTAND = "GD";
+
 // Links zu Cardmarket (alle Verkäufer) und eBay (verkaufte Artikel)
 export function cardmarketUrl(opts: {
   productId?: number | null; languageCode?: string; condition?: string;
   reverse?: boolean; firstEd?: boolean; germanOnly?: boolean;
+  ohneReverse?: boolean; // Holo und Reverse Holo teilen sich ein Produkt: Reverse-Angebote ausblenden
+  pfad?: string | null;  // lange Produktadresse aus cm_liste ("/de/Pokemon/Products/Singles/…"), statt der kurzen mit Produktnummer
   directUrl?: string | null; // fest hinterlegte Cardmarket-Seite der Karte (hat Vorrang vor der Produktnummer)
 }) {
   if (opts.directUrl) {
@@ -166,20 +176,21 @@ export function cardmarketUrl(opts: {
     const c2 = CONDITIONS.find((c) => c.code === opts.condition);
     if (c2) d.set("minCondition", String(c2.cm));
     if (opts.germanOnly) d.set("sellerCountry", "7");
-    if (opts.reverse) d.set("isReverseHolo", "Y");
+    if (opts.reverse) d.set("isReverseHolo", "Y"); else if (opts.ohneReverse) d.set("isReverseHolo", "N");
     if (opts.firstEd) d.set("isFirstEd", "Y");
     const qs = d.toString();
     return opts.directUrl + (qs ? (opts.directUrl.includes("?") ? "&" : "?") + qs : "");
   }
   if (!opts.productId) return null;
-  const q = new URLSearchParams({ idProduct: String(opts.productId) });
+  const q = new URLSearchParams(opts.pfad ? {} : { idProduct: String(opts.productId) });
   const lang = LANGUAGES.find((l) => l.code === opts.languageCode);
   if (lang) q.set("language", String(lang.cmId));
   const cond = CONDITIONS.find((c) => c.code === opts.condition);
   if (cond) q.set("minCondition", String(cond.cm));
   if (opts.germanOnly) q.set("sellerCountry", "7"); // nur Verkäufer aus Deutschland; ohne diese Angabe erscheinen alle Verkäufer
-  if (opts.reverse) q.set("isReverseHolo", "Y");
+  if (opts.reverse) q.set("isReverseHolo", "Y"); else if (opts.ohneReverse) q.set("isReverseHolo", "N");
   if (opts.firstEd) q.set("isFirstEd", "Y");
+  if (opts.pfad) { const s = q.toString(); return `https://www.cardmarket.com${opts.pfad.startsWith("/") ? "" : "/"}${opts.pfad}${s ? `?${s}` : ""}`; }
   return `https://www.cardmarket.com/de/Pokemon/Products?${q.toString()}`;
 }
 export function ebaySoldUrl(nameEn: string, number: string, setName?: string | null) {

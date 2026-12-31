@@ -10,14 +10,15 @@ import { FehlerMelden } from "../../components/FehlerMelden";
 import { FormValues, ItemForm } from "../../components/ItemForm";
 import { bildQuelle, BOOSTER_ICON, Btn, CardImg, Chip, Field, H, Panel, Pill, Row, Screen, Segmented, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, ITEM_SELECT, Item, PriceRow, Value, findCond, latestCondPrices, latestPrices, priceGuideFits, valuesForItems, jaLinkProduct, pickVariant } from "../../lib/data";
-import { ebaySoldUrl, ausBesseremZustand, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, glanzArt, bereinigeName, conditionLabel, ersatzHinweis, deToIso, eur, isoToDe, setTitle, todayDe } from "../../lib/labels";
+import { ebaySoldUrl, ausBesseremZustand, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, reverseAusblenden, glanzArt, bereinigeName, conditionLabel, ersatzHinweis, deToIso, eur, isoToDe, setTitle, todayDe } from "../../lib/labels";
 import { kleinanzeigenUrl } from "../../lib/sealed";
+import { WunschFormular, WunschWerte } from "../../components/WunschFormular";
 import { useApp } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
 import { hueFor } from "../../lib/theme";
 
 export default function ItemScreen() {
-  const { itemId: id } = useLocalSearchParams<{ itemId: string }>();
+  const { itemId: id, bearbeiten } = useLocalSearchParams<{ itemId: string; bearbeiten?: string }>();
   const router = useRouter();
   const [item, setItem] = useState<Item | null>(null);
   const [jaProduct, setJaProduct] = useState<number | null>(null);
@@ -34,6 +35,8 @@ export default function ItemScreen() {
   const [liveMsg, setLiveMsg] = useState("");
   const [openFehler, setOpenFehler] = useState(false);
   const [openEdit, setOpenEdit] = useState(false);
+  const [openWunsch, setOpenWunsch] = useState(!!bearbeiten);
+  const [wunschInfo, setWunschInfo] = useState("");
   const [preisEdit, setPreisEdit] = useState<string | null>(null);
   const [planEdit, setPlanEdit] = useState<string | null>(null);
   const [openBinder, setOpenBinder] = useState(false);
@@ -69,7 +72,7 @@ export default function ItemScreen() {
   if (!item) return <Screen><Sub style={{ padding: 16 }}>Lade …</Sub></Screen>;
   const variants = item.cards.card_variants ?? [];
   const v = pickVariant(item, variants);
-  const urlOpts = { directUrl: item.cards.cardmarket_url, productId: v?.cardmarket_product_id ?? jaProduct, languageCode: cmLanguage(item.cards.set_id, item.language), condition: item.is_graded ? "MT" : item.condition, reverse: reverseFilterApplies(item.finish, variants), firstEd: item.is_first_edition };
+  const urlOpts = { directUrl: item.cards.cardmarket_url, productId: v?.cardmarket_product_id ?? jaProduct, languageCode: cmLanguage(item.cards.set_id, item.language), condition: item.is_graded ? "MT" : item.condition, reverse: reverseFilterApplies(item.finish, variants), ohneReverse: reverseAusblenden(v, variants), firstEd: item.is_first_edition };
   const url = cardmarketUrl(urlOpts);
   const urlDe = cardmarketUrl({ ...urlOpts, germanOnly: true });
   const rev = item.finish === "reverse_holo";
@@ -80,7 +83,8 @@ export default function ItemScreen() {
   const urlPlain = cardmarketUrl({ productId: v?.cardmarket_product_id ?? jaProduct, directUrl: item.cards.cardmarket_url });
   const deCond = findCond(item, cond, "DE");
   const kindLabel = val
-    ? val.kind === "zustand" ? `${ausBesseremZustand(item.condition, val.priceCondition) ? `Höchstens · günstigstes Angebot in ${conditionLabel(val.priceCondition!)}` : val.priceCondition ? `Median der Angebote · ${conditionLabel(val.priceCondition)}` : `Günstigstes Angebot · ${conditionLabel(item.condition)}`} · alle Verkäufer${val.at ? ` · Stand ${new Date(val.at).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}` : ""}`
+    ? val.kind === "zustand" && item.status === "wishlist" && (val.priceCondition === item.condition || ausBesseremZustand(item.condition, val.priceCondition)) ? `Günstigstes Angebot ab ${conditionLabel(item.condition)} · dieses ist ${conditionLabel(val.priceCondition ?? item.condition)}`
+    : val.kind === "zustand" ? `${ausBesseremZustand(item.condition, val.priceCondition) ? `Höchstens · günstigstes Angebot in ${conditionLabel(val.priceCondition!)}` : val.priceCondition ? `Median der Angebote · ${conditionLabel(val.priceCondition)}` : `Günstigstes Angebot · ${conditionLabel(item.condition)}`} · alle Verkäufer${val.at ? ` · Stand ${new Date(val.at).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}` : ""}`
       : val.kind === "ab" ? "Günstigstes Angebot · alle Zustände · alle Verkäufer"
       : val.kind === "markt" ? (val.scope === "TCGplayer" ? "TCGplayer-Marktpreis" : "Cardmarket-Durchschnitt (Ø 7 Tage, alle Zustände)")
       : "Eigener Wert (hat Vorrang vor Cardmarket)"
@@ -91,6 +95,14 @@ export default function ItemScreen() {
     if (error) throw new Error(error.message);
     if (isWish) Alert.alert("In der Sammlung", `${cardName(item.cards)} liegt jetzt in deiner Sammlung.`);
     router.back();
+  };
+  // Wunsch ändern (Version, Sprache, Zustand); bleibt auf der Wunschliste
+  const wunschSpeichern = async (w: WunschWerte) => {
+    const { error } = await supabase.from("collection_items").update(w).eq("id", item.id);
+    if (error) throw new Error(error.message);
+    const { data } = await supabase.from("collection_items").select(ITEM_SELECT).eq("id", item.id).single();
+    if (data) setItem(data as any);
+    setWunschInfo("Gespeichert. Die Glocke achtet ab jetzt genau auf diese Version."); setLiveMsg("");
   };
   const refreshLive = async () => {
     setLiveBusy(true); setLiveMsg("");
@@ -170,6 +182,7 @@ export default function ItemScreen() {
           <Pressable onPress={() => router.push(`/set/${encodeURIComponent(item.cards.set_id)}`)}><Pill label={`${setTitle(item.cards.sets as any)} ›`} tone="accent" /></Pressable>
           {item.cards.number ? <Pill label={`#${item.cards.number}`} /> : null}
           <Pill tone="good" label={{ de: "🇩🇪 Deutsch", en: "🇬🇧 Englisch", ja: "🇯🇵 Japanisch", ko: "🇰🇷 Koreanisch", fr: "🇫🇷 Französisch", es: "🇪🇸 Spanisch", it: "🇮🇹 Italienisch", pt: "🇵🇹 Portugiesisch", "zh-cn": "🇨🇳 Chinesisch (vereinfacht)", "zh-tw": "🇹🇼 Chinesisch (traditionell)" }[String(item.language).toLowerCase()] ?? String(item.language).toUpperCase()} />
+          {item.status === "wishlist" ? <Pill tone="accent" label={`mindestens ${conditionLabel(item.condition)}`} /> : null}
           {item.status !== "wishlist" ? <Pill tone="accent" label={item.is_graded ? `${item.grading_company ?? ""} ${item.grade ?? ""}`.trim() : conditionLabel(item.condition)} /> : null}
           {rarity && rarity !== "None" ? <Pill label={rarity} /> : null}
           {item.self_pulled ? <Pill icon={BOOSTER_ICON} label="selbst gezogen" tone="good" /> : null}
@@ -286,11 +299,18 @@ export default function ItemScreen() {
           </Panel>
         ) : null}
         <AufklappBox>
-          <AufklappZeile title={isWish ? "Zustand und Kaufpreis eintragen" : "Eintrag bearbeiten"} sub="Version, Zustand, Anzahl, Herkunft, Kaufpreis, Verkaufspreis, Notiz" open={openEdit} onPress={() => setOpenEdit((x) => !x)} />
+          {isWish && <AufklappZeile title="Wunsch ändern" sub="Version (z. B. nur Reverse Holo), Sprache, Zustand" open={openWunsch} onPress={() => setOpenWunsch((x) => !x)} />}
+          {isWish && openWunsch && (
+            <View style={{ padding: 16 }}>
+              <WunschFormular key={item.id} variants={variants} region={item.cards.sets?.region ?? "international"} start={{ variant_id: v?.id ?? null, finish: item.finish, is_first_edition: item.is_first_edition, language: item.language, condition: item.condition }} onSave={wunschSpeichern} />
+              {wunschInfo ? <Sub>{wunschInfo}</Sub> : null}
+            </View>
+          )}
+          <AufklappZeile title={isWish ? "Gekauft? In die Sammlung übernehmen" : "Eintrag bearbeiten"} sub={isWish ? "Mit Zustand, Kaufpreis und Datum" : "Version, Zustand, Anzahl, Herkunft, Kaufpreis, Verkaufspreis, Notiz"} open={openEdit} onPress={() => setOpenEdit((x) => !x)} />
           {openEdit && (
             <View style={{ padding: 16 }}>
               {isWish && <Sub>Diese Karte steht auf deiner Wunschliste. Mit „In Sammlung übernehmen“ wandert sie samt Zustand, Kaufpreis und Datum in deine Sammlung.</Sub>}
-              <ItemForm variants={variants} region={item.cards.sets?.region ?? "international"} initial={{ ...item, variant_id: v?.id ?? null }} onSave={save} saveLabel={isWish ? "In Sammlung übernehmen" : "Speichern"} />
+              <ItemForm variants={variants} region={item.cards.sets?.region ?? "international"} initial={{ ...item, ...(isWish ? { condition: "NM" } : {}), variant_id: v?.id ?? null }} onSave={save} saveLabel={isWish ? "In Sammlung übernehmen" : "Speichern"} />
             </View>
           )}
           {!isWish && !isClosed && (

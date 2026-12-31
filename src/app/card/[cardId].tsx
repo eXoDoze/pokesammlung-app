@@ -8,7 +8,7 @@ import { FehlerMelden } from "../../components/FehlerMelden";
 import { HoloFoil } from "../../components/HoloFoil";
 import { bildQuelle, CardImg, Btn, Chip, Field, Panel, Pill, Row, Screen, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, PriceRow, Variant, jaLinkProduct, latestCondPrices, latestPrices, ITEM_SELECT, Item, priceGuideFits, valuesForItems, Value } from "../../lib/data";
-import { CONDITIONS, FINISH_LABEL, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, glanzArt, bereinigeName, ebaySoldUrl, ersatzHinweis, eur, isFirstEd, isShadowless, variantBadge, variantLabel, variantLabels, setTitle, stampLabel } from "../../lib/labels";
+import { CONDITIONS, FINISH_LABEL, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, reverseAusblenden, WUNSCH_ZUSTAND, glanzArt, bereinigeName, ebaySoldUrl, ersatzHinweis, eur, isFirstEd, isShadowless, variantBadge, variantLabel, variantLabels, setTitle, stampLabel } from "../../lib/labels";
 import { kleinanzeigenUrl } from "../../lib/sealed";
 import { useApp } from "../../lib/session";
 import { SUPABASE_URL } from "../../lib/config";
@@ -110,7 +110,7 @@ export default function CardScreen() {
     if (!active) return Alert.alert("Keine Sammlung gewählt");
     const v = card.card_variants[0];
     const { data, error } = await supabase.from("collection_items").insert({
-      collection_id: active.id, card_id: card.id, status: "wishlist", quantity: 1, condition: "NM", language: lang, is_graded: false,
+      collection_id: active.id, card_id: card.id, status: "wishlist", quantity: 1, condition: WUNSCH_ZUSTAND, language: lang, is_graded: false,
       variant_id: v?.id ?? null, finish: v?.finish ?? "non_holo", is_first_edition: v ? isFirstEd(v.subtype, v.stamps) : false, is_shadowless: v ? isShadowless(v.subtype) : false,
     }).select(ITEM_SELECT).single();
     if (error) return Alert.alert("Fehler", error.message);
@@ -153,7 +153,7 @@ export default function CardScreen() {
   const vb = hv ? variantBadge(hv) : "";
   const badge = hv ? ((/^Version \d+$/i.test(vb) && !mehrereVersionen ? "" : vb) || (hv.stamps ?? []).filter((x) => !/first|1st/i.test(x)).map((x) => stampLabel(x)).filter(Boolean).join(" · ")) : "";
   // Europa-Karten: kein Sprachfilter, denn hier hat noch niemand eine Sprache gewählt
-  const urlOf = (v: Variant, extra: object = {}) => cardmarketUrl({ productId: v.cardmarket_product_id, languageCode: card.sets?.region && card.sets.region !== "international" ? lang : undefined, reverse: reverseFilterApplies(v.finish, card.card_variants), firstEd: isFirstEd(v.subtype, v.stamps), directUrl: card.cardmarket_url, ...extra });
+  const urlOf = (v: Variant, extra: object = {}) => cardmarketUrl({ productId: v.cardmarket_product_id, languageCode: card.sets?.region && card.sets.region !== "international" ? lang : undefined, reverse: reverseFilterApplies(v.finish, card.card_variants), ohneReverse: reverseAusblenden(v, card.card_variants), firstEd: isFirstEd(v.subtype, v.stamps), directUrl: card.cardmarket_url, ...extra });
   const Line = ({ title, sub, onPress, open }: { title: string; sub?: string; onPress: () => void; open?: boolean }) => (
     <Pressable onPress={onPress} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 15, paddingHorizontal: 16, borderBottomColor: t.line, borderBottomWidth: 1 }}>
       <View style={{ flex: 1 }}><Txt bold>{title}</Txt>{sub ? <Sub>{sub}</Sub> : null}</View>

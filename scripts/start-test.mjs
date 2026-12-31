@@ -36,6 +36,7 @@ const ITEMS = [
   eintrag(0, {}),
   eintrag(1, { variant_id: "test1-2:pb", finish: "reverse_holo", zum_verkauf: true, verkaufspreis_geplant: 20, purchase_price: null }),
   eintrag(2, { status: "sold", sold_price: 9, closed_at: "2026-12-01" }),
+  { ...eintrag(0, { status: "wishlist", purchase_price: null }), id: "item-4" },
 ];
 const PREISE = [1, 2, 3].flatMap((n) => [1000 + n, 2000 + n].flatMap((pid) => Array.from({ length: 32 }, (_, d) => ({
   cardmarket_product_id: pid, snapshot_date: tag(31 - d).slice(0, 10), source: "cardmarket_file", trend: 10 + d / 10, avg7: 10 + d / 10, avg30: 10, low: 8, trend_foil: 12 + d / 10, low_foil: 9, avg1: 10, avg: 10 }))));
@@ -53,7 +54,7 @@ const SPRACHPREISE = [{ product_id: 5001, language: "de", price: 140, sample_siz
 const GLOCKE = (n, art, extra) => ({ id: `bn-${n}`, user_id: "nutzer-1", schluessel: `k${n}`, art, titel: `Testfund ${n}`, text: "Testangebot", urteil: "gut", preis: 50, versand: 5, vergleich: 80, vergleich_quelle: "Ø-Preis", max_gebot: null, auktion: false, gebote: null, endet_am: null, hinweise: [], bild_url: null, url: "https://example.com", card_id: "test1-1", item_id: null, sealed_id: null, product_id: 1001, gelesen_am: null, geprueft_am: tag(0), created_at: tag(0), ...extra });
 const TABELLEN = {
   sealed_prices: SPRACHPREISE, sealed_products: SEALED_PRODUKTE, sealed_items: [SEALED_ITEM(1, 1, {}), SEALED_ITEM(2, 2, { status: "wishlist", purchase_price: null }), SEALED_ITEM(3, 3, { status: "sold", sold_price: 45, closed_at: "2026-12-01" })],
-  benachrichtigungen: [GLOCKE(1, "ebay_wunsch", { auktion: true, gebote: 3, endet_am: tag(-0.1), max_gebot: 67, urteil: "schnaeppchen", hinweise: ["Gebot kann noch steigen"] }), GLOCKE(2, "ebay_schnaeppchen", { hinweise: ["Auffällig billig: Fotos genau prüfen, Fälschung möglich"] }), GLOCKE(3, "preisfall", { versand: null, url: null }), GLOCKE(4, "ebay_wunsch", { titel: "Beendete Auktion", auktion: true, endet_am: tag(1) })],
+  benachrichtigungen: [GLOCKE(1, "ebay_wunsch", { auktion: true, gebote: 3, endet_am: tag(-0.1), max_gebot: 67, urteil: "schnaeppchen", hinweise: ["Gebot kann noch steigen"] }), GLOCKE(2, "ebay_schnaeppchen", { hinweise: ["Auffällig billig: Fotos genau prüfen, Fälschung möglich"] }), GLOCKE(3, "guenstiges_angebot", { text: "Ein Angebot ist deutlich günstiger als das nächste.\nZur Einordnung: Ø aller Verkäufe in 30 Tagen, alle Zustände: 80,00 €", versand: null, url: null, item_id: "item-1", zustand: "NM", angebote: 5, vergleich_quelle: "nächstes Angebot", collection_items: { condition: "NM", language: "de", finish: "holo", is_first_edition: false, variant_id: "test1-1:h", cards: { set_id: "test1", cardmarket_url: null, card_variants: [{ id: "test1-1:h", finish: "holo", subtype: null, stamps: [], cardmarket_product_id: 1001, cm_version: null, version_name: null }, { id: "test1-1:r", finish: "reverse_holo", subtype: null, stamps: [], cardmarket_product_id: 1001, cm_version: null, version_name: null }] } } }), GLOCKE(4, "ebay_wunsch", { titel: "Beendete Auktion", auktion: true, endet_am: tag(1) })],
   benachrichtigung_einstellungen: [],
   fehlermeldungen: [MELDUNG(1, {}), MELDUNG(2, { status: "erledigt", antwort: "Testantwort: Preis korrigiert.", bearbeitet_am: tag(1) }), MELDUNG(3, { user_id: "nutzer-2", text: "Fremde Meldung", status: "rueckfrage", antwort: "Welche Version meinst du?", bearbeitet_am: tag(1), verlauf: [{ von: "claude", text: "Erste Rückfrage", am: tag(2) }, { von: "nutzer", text: "Erste Antwort", am: tag(2) }] }),
     MELDUNG(4, { card_id: "test1-1", status: "abgelehnt", antwort: "Der Preis stimmt.", bearbeitet_am: tag(3) })],
@@ -98,8 +99,9 @@ const SEITEN = [
   ["Set-Seite", "/set/test1", ["Testikus", "Sealed (2)"]],
   ["Karte hinzufügen", "/karte-hinzufuegen?id=test1-1", ["Hinzufügen"]],
   ["Investiert", "/investiert", ["Testikus", "Test Set Booster Box"]],
-  ["Wunschliste", "/wunschliste", ["Test Set Elite Trainer Box"]],
-  ["Benachrichtigungen", "/benachrichtigungen", ["Testfund 1", "Schnäppchen", "Lohnt sich bis höchstens", "Testfund 3", "Einstellungen"]],
+  ["Wunsch bearbeiten", "/item/item-4?bearbeiten=1", ["Wunsch ändern", "mindestens", "Welche Version?", "Wunsch speichern", "Gekauft? In die Sammlung"]],
+  ["Wunschliste", "/wunschliste", ["Test Set Elite Trainer Box", "Testikus"]],
+  ["Benachrichtigungen", "/benachrichtigungen", ["Testfund 1", "Schnäppchen", "Lohnt sich bis höchstens", "Testfund 3", "Near Mint", "Nächstes Angebot: 80,00", "Bearbeiten", "Einstellungen"]],
   ["Sealed suchen", "/sealed-suche", ["Test Set Booster Box", "3 Produkte", "Japanisch", "Koreanisch"]],
   ["Sealed-Produkt (Englisch vorgewählt)", "/sealed/5001?lang=en", ["Günstigstes Angebot auf Englisch", "210,00"]],
   ["Sealed hinzufügen", "/sealed-hinzufuegen?id=5001&lang=en", ["Test Set Booster Box", "Kaufpreis pro Stück", "Hinzufügen"]],
