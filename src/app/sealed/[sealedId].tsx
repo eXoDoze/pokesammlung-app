@@ -14,7 +14,7 @@ import { useTheme } from "../../lib/theme";
 const sprachName = (c: string) => LANGUAGES.find((l) => l.code === c)?.label ?? c;
 
 export default function SealedSeite() {
-  const { sealedId } = useLocalSearchParams<{ sealedId: string }>();
+  const { sealedId, lang: gewaehlt } = useLocalSearchParams<{ sealedId: string; lang?: string }>();
   const pid = Number(sealedId);
   const { active } = useApp();
   const router = useRouter();
@@ -59,7 +59,7 @@ export default function SealedSeite() {
 
   if (!p) return <Screen><Sub style={{ padding: 16 }}>{fehlt || "Lade …"}</Sub></Screen>;
   const preis = sealedPreis(px), wunsch = items.find((i) => i.status === "wishlist"), bestand = items.filter((i) => i.status === "owned"), weg = items.filter((i) => i.status === "sold"), sprachen = sealedSprachen(p.region);
-  const lang = spr ?? bestand[0]?.language ?? wunsch?.language ?? sprachen[0], name = sprachName(lang), lp = sp?.get(`${pid}|${lang}`), mix = mischpreisPasst(p.region, lang) ? preis : null;
+  const lang = spr ?? (gewaehlt && sprachen.includes(gewaehlt) ? gewaehlt : undefined) ?? bestand[0]?.language ?? wunsch?.language ?? sprachen[0], name = sprachName(lang), lp = sp?.get(`${pid}|${lang}`), mix = mischpreisPasst(p.region, lang) ? preis : null;
   const wertVon = (i: SealedItem) => (i.manual_value != null ? Number(i.manual_value) : sp?.get(`${pid}|${i.language}`)?.price ?? (mischpreisPasst(p.region, i.language) ? preis : null));
   const pruefen = (error: { message: string } | null) => { if (error) throw new Error(error.message); };
   const versuche = async (f: () => Promise<void>) => { try { await f(); } catch (e: any) { Alert.alert("Hat nicht geklappt", e?.message ?? "Unbekannter Fehler"); } };

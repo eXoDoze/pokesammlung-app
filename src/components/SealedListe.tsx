@@ -23,7 +23,7 @@ export function SealedBild({ p, w }: { p: { art: string; image_url: string | nul
   );
 }
 
-export function SealedListe({ rows, leer, kopf, fuss, onEnde }: { rows: SealedTreffer[]; leer: string; kopf?: React.ReactElement; fuss?: React.ReactElement | null; onEnde?: () => void }) {
+export function SealedListe({ rows, leer, kopf, fuss, onEnde, lang }: { lang?: string; rows: SealedTreffer[]; leer: string; kopf?: React.ReactElement; fuss?: React.ReactElement | null; onEnde?: () => void }) {
   const t = useTheme();
   const router = useRouter();
   const { active } = useApp();
@@ -41,7 +41,7 @@ export function SealedListe({ rows, leer, kopf, fuss, onEnde }: { rows: SealedTr
     <FlatList data={rows} keyExtractor={(r) => String(r.product_id)} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, maxWidth: 760, width: "100%", alignSelf: "center" }}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onEndReached={onEnde} onEndReachedThreshold={0.6} ListHeaderComponent={kopf} ListFooterComponent={fuss ?? undefined} ListEmptyComponent={<Empty text={leer} />}
       renderItem={({ item: r }) => (
-        <Pressable onPress={() => router.push(`/sealed/${r.product_id}` as any)} style={{ flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: t.card, borderColor: t.line, borderWidth: 1, borderRadius: 16, padding: 10, marginBottom: 8 }}>
+        <Pressable onPress={() => router.push(`/sealed/${r.product_id}${lang ? `?lang=${lang}` : ""}` as any)} style={{ flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: t.card, borderColor: t.line, borderWidth: 1, borderRadius: 16, padding: 10, marginBottom: 8 }}>
           <SealedBild p={r} w={64} />
           <View style={{ flex: 1 }}>
             <Txt bold numberOfLines={2}>{r.name}</Txt>
@@ -49,7 +49,7 @@ export function SealedListe({ rows, leer, kopf, fuss, onEnde }: { rows: SealedTr
             <Sub numberOfLines={1}>{r.preis != null ? `Ø ${eur(r.preis)}` : "Kein Preis"}{r.ab != null ? ` · ab ${eur(r.ab)}` : ""}</Sub>
           </View>
           <View style={{ alignItems: "center", gap: 4 }}>
-            <Pressable onPress={() => router.push(`/sealed-hinzufuegen?id=${r.product_id}` as any)} hitSlop={8} accessibilityLabel={`${r.name} zur Sammlung hinzufügen`} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: t.accent, alignItems: "center", justifyContent: "center" }}><Ionicons name="add" size={24} color="#fff" /></Pressable>
+            <Pressable onPress={() => router.push(`/sealed-hinzufuegen?id=${r.product_id}${lang ? `&vor=${lang}` : ""}` as any)} hitSlop={8} accessibilityLabel={`${r.name} zur Sammlung hinzufügen`} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: t.accent, alignItems: "center", justifyContent: "center" }}><Ionicons name="add" size={24} color="#fff" /></Pressable>
             {meine.get(Number(r.product_id)) ? <Sub style={{ color: t.good, fontWeight: "700" }}>{meine.get(Number(r.product_id))}× da</Sub> : null}
           </View>
         </Pressable>

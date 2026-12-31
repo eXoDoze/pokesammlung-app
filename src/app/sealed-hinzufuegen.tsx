@@ -16,7 +16,8 @@ const komma = (n: number | null | undefined) => (n == null ? "" : String(n).repl
 // Sealed-Produkt hinzufügen (?id=Produkt&lang=de) oder einen Eintrag bearbeiten (?id=Produkt&item=Eintrag).
 // Liegt das Produkt auf der Wunschliste der Zielsammlung, wird dieser Eintrag in den Bestand übernommen.
 export default function SealedHinzufuegen() {
-  const { id, lang: vorgabe, item: itemId } = useLocalSearchParams<{ id: string; lang?: string; item?: string }>();
+  // lang: von der Produktseite (die holt den Preis selbst), vor: in der Suche gewählte Sprache
+  const { id, lang: vorgabe, vor, item: itemId } = useLocalSearchParams<{ id: string; lang?: string; vor?: string; item?: string }>();
   const pid = Number(id);
   const { active, collections } = useApp();
   const router = useRouter();
@@ -25,7 +26,7 @@ export default function SealedHinzufuegen() {
   const target = collections.find((c) => c.id === (ziel ?? active?.id)) ?? active;
   const [p, setP] = useState<SealedProdukt | null>(null);
   const [alt, setAlt] = useState<SealedItem | null>(null);
-  const [lang, setLang] = useState(vorgabe ?? "");
+  const [lang, setLang] = useState(vorgabe ?? vor ?? "");
   const [anzahl, setAnzahl] = useState("1");
   const [geschenkt, setGeschenkt] = useState(false);
   const [preis, setPreis] = useState("");
@@ -49,7 +50,7 @@ export default function SealedHinzufuegen() {
       if (x) {
         setAlt(x); setLang(x.language); setAnzahl(String(x.quantity)); setGeschenkt(x.gifted); setPreis(komma(x.purchase_price)); setDatum(isoToDe(x.purchased_at)); setWert(komma(x.manual_value)); setNotiz(x.notes ?? "");
         setMehr(!!(x.purchased_at || x.manual_value != null || x.notes));
-      } else setLang((l) => l || sealedSprachen((a.data as any).region)[0]);
+      } else { const s = sealedSprachen((a.data as any).region); setLang((l) => (s.includes(l) ? l : s[0])); }
       setP(a.data as any);
     })();
     return () => { da = false; };
