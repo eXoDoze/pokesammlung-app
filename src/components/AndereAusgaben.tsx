@@ -10,7 +10,8 @@ type Ausgabe = { id: string; number: string | null; name_en: string | null; name
 const NAME: Record<string, string> = { international: "Deutsch/Englisch …", japan: "Japanisch", korea: "Koreanisch", china: "Chinesisch" };
 
 // Japanische und europäische Karten sind bei Cardmarket getrennte Produkte: die andere Ausgabe kommt als eigener Wunsch dazu.
-export function AndereAusgaben({ item }: { item: Item }) {
+// nurWennBekannt: auf der Kartenseite nichts anzeigen, wenn es kein Gegenstück gibt
+export function AndereAusgaben({ item, nurWennBekannt }: { item: Item; nurWennBekannt?: boolean }) {
   const router = useRouter();
   const [liste, setListe] = useState<Ausgabe[] | null>(null);
   const [wunsch, setWunsch] = useState<Map<string, string>>(new Map()); // Karte -> vorhandener Wunsch
@@ -41,7 +42,7 @@ export function AndereAusgaben({ item }: { item: Item }) {
     if (error || !data) return Alert.alert("Hat nicht geklappt", error?.message ?? "Bitte noch einmal versuchen.");
     setWunsch((m) => new Map(m).set(a.id, (data as any).id));
   };
-  if (!liste) return null;
+  if (!liste || (nurWennBekannt && !liste.length)) return null;
   return (
     <View style={{ marginTop: 16 }}>
       <Txt bold>{region === "international" ? "Auch auf Japanisch suchen?" : "Auch auf Deutsch oder Englisch suchen?"}</Txt>

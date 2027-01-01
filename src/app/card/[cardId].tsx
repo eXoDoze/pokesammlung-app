@@ -2,12 +2,13 @@ import { Image } from "expo-image";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, View } from "react-native";
+import { AndereAusgaben } from "../../components/AndereAusgaben";
 import { PfeilKreis } from "../../components/Aufklapp";
 import { CardTags } from "../../components/CardTags";
 import { FehlerMelden } from "../../components/FehlerMelden";
 import { HoloFoil } from "../../components/HoloFoil";
 import { bildQuelle, CardImg, Btn, Chip, Field, Panel, Pill, Row, Screen, Stat, Sub, Txt } from "../../components/ui";
-import { CondPrice, PriceRow, Variant, jaLinkProduct, latestCondPrices, latestPrices, ITEM_SELECT, Item, priceGuideFits, valuesForItems, Value } from "../../lib/data";
+import { CondPrice, PriceRow, Variant, jaLinkProduct, latestCondPrices, latestPrices, ITEM_SELECT, Item, priceGuideFits, valuesForItems, Value, wunschSprachen } from "../../lib/data";
 import { CONDITIONS, FINISH_LABEL, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, reverseAusblenden, WUNSCH_ZUSTAND, wunschStart, glanzArt, bereinigeName, ebaySoldUrl, ersatzHinweis, eur, isFirstEd, isShadowless, variantBadge, variantLabel, variantLabels, setTitle, stampLabel } from "../../lib/labels";
 import { kleinanzeigenUrl } from "../../lib/sealed";
 import { useApp } from "../../lib/session";
@@ -249,7 +250,8 @@ export default function CardScreen() {
             <View style={{ flex: 1 }}>{wish ? <Btn kind="ghost" title="♥ Auf Wunschliste" onPress={removeWish} /> : <Btn kind="ghost" title="♡ Wunschliste" onPress={addWish} />}</View>
           </View>
           {wish ? <Btn kind="ghost" title="Wunsch ändern (Sprachen, Version, Zustand)" onPress={() => router.push(`/item/${wish.id}?bearbeiten=1` as any)} /> : null}
-          {wish ? <Sub style={{ marginTop: 4 }}>Auf der Wunschliste. Tippe auf das Herz, um die Karte wieder zu entfernen.</Sub> : null}
+          {wish ? <Sub style={{ marginTop: 4 }}>Auf der Wunschliste ({wunschSprachen(wish).map((s) => s.toUpperCase()).join("/")}). Tippe auf das Herz, um die Karte wieder zu entfernen.</Sub> : null}
+          {wish ? <AndereAusgaben key={wish.id} item={wish} nurWennBekannt /> : null}
 
           {mine.length > 0 && (
             <Panel style={{ marginTop: 12 }}>

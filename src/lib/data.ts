@@ -8,9 +8,11 @@ export type Variant = {
   version_name?: string | null; // von Hand eingetragener echter Versionsname (z. B. "Prerelease"); ersetzt "Version n"
   asia_product?: boolean | null; // true = Cardmarket-Produkt gehört zu einer asiatischen Erweiterung (nur diese Sprache)
 };
+export type WunschVersion = { variant_id: string | null; finish: string; is_first_edition: boolean };
 export type Item = {
   id: string; collection_id: string; card_id: string; variant_id: string | null;
   wunsch_sprachen?: string[] | null; // nur Wunschliste: alle akzeptierten Sprachen (leer = nur language)
+  wunsch_versionen?: WunschVersion[] | null; // nur Wunschliste: alle akzeptierten Versionen (leer = nur variant_id)
   language: string; finish: string; is_first_edition: boolean; is_shadowless: boolean;
   stamp: string | null; condition: string; is_graded: boolean; grading_company: string | null;
   grade: number | null; quantity: number; purchase_price: number | null;
@@ -111,9 +113,13 @@ export function pickVariant(item: Pick<Item, "variant_id" | "finish" | "is_first
   );
 }
 
-export type Value = { price: number; kind: "zustand" | "ab" | "markt" | "eigen"; scope?: string; priceCondition?: string | null; at?: string | null; lang?: string } | null; // lang: bei Wünschen mit mehreren Sprachen die günstigste
+export type Value = { price: number; kind: "zustand" | "ab" | "markt" | "eigen"; scope?: string; priceCondition?: string | null; at?: string | null; lang?: string; version?: WunschVersion } | null; // lang/version: bei Wünschen mit mehreren Sprachen oder Versionen die günstigste
 
 // Alle Sprachen, in denen eine Wunschkarte gesucht wird
+export const wunschVersionen = (i: Pick<Item, "variant_id" | "finish" | "is_first_edition" | "wunsch_versionen">): WunschVersion[] =>
+  i.wunsch_versionen?.length ? i.wunsch_versionen : [{ variant_id: i.variant_id, finish: i.finish, is_first_edition: i.is_first_edition }];
+// Alles, wonach bei einem Wunsch gesucht wird: jede Version in jeder Sprache als eigener Eintrag
+export const wunschSuchen = (i: Item): Item[] => wunschVersionen(i).flatMap((w) => wunschSprachen(i).map((language) => ({ ...i, ...w, language, wunsch_sprachen: null, wunsch_versionen: null })));
 export const wunschSprachen = (i: Pick<Item, "language" | "wunsch_sprachen">) => (i.wunsch_sprachen?.length ? i.wunsch_sprachen : [i.language]);
 
 // Zustandspreis aus den Zustandsabfragen (jüngster Eintrag).
@@ -151,10 +157,10 @@ export const priceGuideFits = (lang: string | null | undefined, v: Pick<Variant,
 //  5. Karten aus TCGplayer-Sets ohne Cardmarket-Produkt: TCGplayer-Marktpreis in Euro ("markt", scope "TCGplayer")
 export function valueOf(item: Item, prices: Map<number, PriceRow>, cond: CondPrice[], tcg?: Map<string, TcgPrice>): Value {
   if (item.manual_value != null) return { price: Number(item.manual_value), kind: "eigen" };
-  if (item.status === "wishlist" && wunschSprachen(item).length > 1) {
-    // Mehrere Wunschsprachen: günstigste zählt; echte Angebote im Wunschzustand gehen vor Ersatzpreisen und Durchschnitten
+  if (item.status === "wishlist" && wunschSuchen(item).length > 1) {
+    // Mehrere Sprachen oder Versionen: günstigste zählt; echte Angebote im Wunschzustand gehen vor Ersatzpreisen und Durchschnitten
     const rang = (v: NonNullable<Value>) => (v.kind !== "zustand" ? 2 : v.priceCondition && !ausBesseremZustand(item.condition, v.priceCondition) ? 1 : 0);
-    const l = wunschSprachen(item).map((s) => { const v = valueOf({ ...item, language: s, wunsch_sprachen: null }, prices, cond, tcg); return v && { ...v, lang: s }; }).filter((v) => !!v) as NonNullable<Value>[];
+    const l = wunschSuchen(item).map((x) => { const v = valueOf(x, prices, cond, tcg); return v && { ...v, lang: x.language, version: { variant_id: x.variant_id, finish: x.finish, is_first_edition: x.is_first_edition } }; }).filter((v) => !!v) as NonNullable<Value>[];
     return l.sort((a, b) => rang(a) - rang(b) || a.price - b.price)[0] ?? null;
   }
   const c = findCond(item, cond, "alle");

@@ -3,8 +3,8 @@ import React, { useCallback, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Empty, Panel, Pill, Screen, Sub, Thumb, Txt } from "../components/ui";
 import { SealedBild } from "../components/SealedListe";
-import { Item, Value, fetchItems, valuesForItems, wunschSprachen } from "../lib/data";
-import { cardName, conditionLabel, eur, setTitle } from "../lib/labels";
+import { Item, Value, fetchItems, valuesForItems, wunschSprachen, wunschVersionen } from "../lib/data";
+import { cardName, conditionLabel, eur, setTitle, variantLabels } from "../lib/labels";
 import { SealedItem, SealedWert, fetchSealed, sealedArt, sealedWerte } from "../lib/sealed";
 import { useApp } from "../lib/session";
 
@@ -48,6 +48,7 @@ export default function WishlistScreen() {
                     <View style={{ flex: 1 }}>
                       <Txt bold numberOfLines={1}>{cardName(i.cards)}</Txt>
                       <Sub numberOfLines={1}>{setTitle(i.cards.sets as any)}{i.cards.number ? ` · #${i.cards.number}` : ""} · {wunschSprachen(i).map((s) => s.toUpperCase()).join("/")} · {conditionLabel(i.condition)}</Sub>
+                      {wunschVersionen(i).length > 1 ? <Sub numberOfLines={1}>{wunschVersionen(i).map((w) => variantLabels(i.cards.card_variants ?? []).get(w.variant_id ?? "") ?? w.finish).join(" / ")}</Sub> : null}
                     </View>
                     <Pill label={v ? `${eur(v.price)}${v.lang ? ` · ${v.lang.toUpperCase()}` : ""}` : "–"} tone={v ? "accent" : "muted"} />
                   </Pressable>
@@ -67,7 +68,7 @@ export default function WishlistScreen() {
                 );
               })}
             </Panel>
-            <Sub style={{ marginTop: 8 }}>Antippen: Eintrag öffnen. Dort kannst du unter „Wunsch ändern“ mehrere Sprachen wählen, Zustand und Kaufpreis eintragen und die Karte nach dem Kauf in die Sammlung übernehmen. Preisfälle und gute eBay-Angebote meldet dir die Glocke oben rechts.</Sub>
+            <Sub style={{ marginTop: 8 }}>Antippen: Eintrag öffnen. Dort kannst du unter „Wunsch ändern“ mehrere Versionen und Sprachen wählen, Zustand und Kaufpreis eintragen und die Karte nach dem Kauf in die Sammlung übernehmen. Preisfälle und gute eBay-Angebote meldet dir die Glocke oben rechts.</Sub>
           </>
         )}
       </ScrollView>

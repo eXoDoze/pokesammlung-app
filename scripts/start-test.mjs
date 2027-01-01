@@ -36,7 +36,7 @@ const ITEMS = [
   eintrag(0, {}),
   eintrag(1, { variant_id: "test1-2:pb", finish: "reverse_holo", zum_verkauf: true, verkaufspreis_geplant: 20, purchase_price: null }),
   eintrag(2, { status: "sold", sold_price: 9, closed_at: "2026-12-01" }),
-  { ...eintrag(0, { status: "wishlist", purchase_price: null, wunsch_sprachen: ["de", "en"] }), id: "item-4" },
+  { ...eintrag(0, { status: "wishlist", purchase_price: null, wunsch_sprachen: ["de", "en"], wunsch_versionen: [{ variant_id: "test1-1:holo", finish: "holo", is_first_edition: false }, { variant_id: "test1-1:pb", finish: "reverse_holo", is_first_edition: false }] }), id: "item-4" },
 ];
 const PREISE = [1, 2, 3].flatMap((n) => [1000 + n, 2000 + n].flatMap((pid) => Array.from({ length: 32 }, (_, d) => ({
   cardmarket_product_id: pid, snapshot_date: tag(31 - d).slice(0, 10), source: "cardmarket_file", trend: 10 + d / 10, avg7: 10 + d / 10, avg30: 10, low: 8, trend_foil: 12 + d / 10, low_foil: 9, avg1: 10, avg: 10 }))));
@@ -99,7 +99,7 @@ const SEITEN = [
   ["Set-Seite", "/set/test1", ["Testikus", "Sealed (2)"]],
   ["Karte hinzufügen", "/karte-hinzufuegen?id=test1-1", ["Hinzufügen"]],
   ["Investiert", "/investiert", ["Testikus", "Test Set Booster Box"]],
-  ["Wunsch bearbeiten", "/item/item-4?bearbeiten=1", ["Wunsch ändern", "mindestens", "Welche Version?", "Sprachen (mehrere möglich)", "Englisch: 9,75", "Deutsch: 12,50", "Auch auf Japanisch suchen?", "Testset Japan", "Wunsch speichern", "Gekauft? In die Sammlung"]],
+  ["Wunsch bearbeiten", "/item/item-4?bearbeiten=1", ["Wunsch ändern", "mindestens", "Versionen (mehrere möglich)", "Sprachen (mehrere möglich)", "Englisch: 9,75", "Deutsch: 12,50", "Auch auf Japanisch suchen?", "Testset Japan", "Wunsch speichern", "Gekauft? In die Sammlung"]],
   ["Wunschliste", "/wunschliste", ["Test Set Elite Trainer Box", "Testikus", "DE/EN", "9,75"]],
   ["Benachrichtigungen", "/benachrichtigungen", ["Testfund 1", "Schnäppchen", "Lohnt sich bis höchstens", "Testfund 3", "Near Mint", "Nächstes Angebot: 80,00", "Bearbeiten", "Einstellungen", "Feedback geben"]],
   ["Sealed suchen", "/sealed-suche", ["Test Set Booster Box", "3 Produkte", "Japanisch", "Koreanisch"]],

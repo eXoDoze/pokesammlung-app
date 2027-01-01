@@ -4,7 +4,7 @@ import { Alert, FlatList, Linking, Pressable, RefreshControl, View } from "react
 import { AufklappBox, AufklappZeile } from "../components/Aufklapp";
 import { EbayFeedback, ebayBewerten } from "../components/EbayFeedback";
 import { Btn, Chip, Empty, Field, Pill, Row, Screen, Sub, Thumb, Txt } from "../components/ui";
-import { LANGUAGES, cardmarketUrl, cmLanguage, conditionLabel, eur, reverseAusblenden, reverseFilterApplies, variantLabel, variantLabels } from "../lib/labels";
+import { LANGUAGES, cardmarketUrl, cmLanguage, conditionLabel, eur, isFirstEd, reverseAusblenden, reverseFilterApplies, variantLabel, variantLabels } from "../lib/labels";
 import { sealedCmUrl } from "../lib/sealed";
 import { useApp } from "../lib/session";
 import { supabase } from "../lib/supabase";
@@ -12,7 +12,7 @@ import { useTheme } from "../lib/theme";
 
 type Eintrag = { condition: string; language: string; finish: string; is_first_edition: boolean; variant_id: string | null; cards: { set_id: string; cardmarket_url: string | null; card_variants: { id: string; finish: string; subtype: string | null; stamps: string[] | null; cardmarket_product_id: number | null; cm_version: number | null; version_name: string | null }[] } };
 type Meldung = {
-  schluessel: string; sprache: string | null; // Sprache des gefundenen Angebots
+  schluessel: string; variant_id: string | null; sprache: string | null; // Version und Sprache des gefundenen Angebots
   zustand: string | null; angebote: number | null; collection_items: Eintrag | null;
   id: string; art: "ebay_wunsch" | "ebay_schnaeppchen" | "preisfall" | "guenstiges_angebot"; titel: string; text: string | null; urteil: string | null; preis: number | null; versand: number | null; vergleich: number | null; vergleich_quelle: string | null;
   max_gebot: number | null; auktion: boolean; gebote: number | null; endet_am: string | null; hinweise: string[] | null; bild_url: string | null; url: string | null; card_id: string | null; item_id: string | null; sealed_id: number | null; product_id: number | null; gelesen_am: string | null; geprueft_am: string; created_at: string;
@@ -21,7 +21,7 @@ type Einst = { ebay_wunsch: boolean; preisfall: boolean; preisfall_prozent: numb
 const STANDARD: Einst = { ebay_wunsch: true, preisfall: true, preisfall_prozent: 15, schnaeppchen: false, schnaeppchen_ab_wert: 100, schnaeppchen_bis_preis: 60 };
 const ART: Record<Meldung["art"], string> = { ebay_wunsch: "eBay · Wunschliste", ebay_schnaeppchen: "eBay · Schnäppchen", preisfall: "Preisfall", guenstiges_angebot: "Cardmarket-Angebot" };
 const URTEIL: Record<string, { label: string; tone: "good" | "accent" | "bad" | "muted" }> = { schnaeppchen: { label: "🔥 Schnäppchen", tone: "good" }, gut: { label: "✅ Guter Preis", tone: "good" }, ok: { label: "🟡 In Ordnung", tone: "accent" }, zu_teuer: { label: "❌ Zu teuer", tone: "bad" } };
-const version = (i: Eintrag) => { const vs = i.cards.card_variants, v = vs.find((x) => x.id === i.variant_id); return v ? variantLabels(vs).get(v.id) ?? variantLabel(v) : variantLabel({ finish: i.finish }); };
+const version = (i: Eintrag, vid: string | null) => { const vs = i.cards.card_variants, v = vs.find((x) => x.id === (vid ?? i.variant_id)); return v ? variantLabels(vs).get(v.id) ?? variantLabel(v) : variantLabel({ finish: i.finish }); };
 const wann = (iso: string) => new Date(iso).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const rest = (iso: string) => { const m = Math.round((new Date(iso).getTime() - Date.now()) / 60000); return m <= 0 ? "beendet" : m < 60 ? `endet in ${m} Min.` : `endet in ${Math.floor(m / 60)} Std. ${m % 60} Min.`; };
 
@@ -73,10 +73,10 @@ export default function Benachrichtigungen() {
   };
   const oeffnen = async (r: Meldung) => {
     gelesen([r.id]);
-    const i = r.collection_items, vs = i?.cards.card_variants ?? [], v = vs.find((x) => x.id === i?.variant_id);
+    const i = r.collection_items, vs = i?.cards.card_variants ?? [], v = vs.find((x) => x.id === (r.variant_id ?? i?.variant_id)), andere = !!v && v.id !== i?.variant_id; // andere: Wunsch mit mehreren Versionen
     // Cardmarket sortiert nach Preis: mit Version, Sprache und Zustand als Filter steht das gemeldete Angebot ganz oben
     const ziel = r.url ?? (r.sealed_id ? sealedCmUrl(r.sealed_id, LANGUAGES.find((l) => l.code === (r.schluessel ?? "").split(":")[2])?.cmId)
-      : cardmarketUrl(i ? { productId: r.product_id, pfad: pfade.get(Number(r.product_id)), languageCode: cmLanguage(i.cards.set_id, r.sprache ?? i.language), condition: i.condition, reverse: reverseFilterApplies(i.finish, vs), ohneReverse: reverseAusblenden(v, vs), firstEd: i.is_first_edition } : { productId: r.product_id }));
+      : cardmarketUrl(i ? { productId: r.product_id, pfad: pfade.get(Number(r.product_id)), languageCode: cmLanguage(i.cards.set_id, r.sprache ?? i.language), condition: i.condition, reverse: reverseFilterApplies(andere ? v!.finish : i.finish, vs), ohneReverse: reverseAusblenden(v, vs), firstEd: andere ? isFirstEd(v!.subtype, v!.stamps) : i.is_first_edition } : { productId: r.product_id }));
     if (ziel) Linking.openURL(ziel);
   };
   const karte = (r: Meldung) => { gelesen([r.id]); router.push((r.sealed_id ? `/sealed/${r.sealed_id}` : r.item_id ? `/item/${r.item_id}?bearbeiten=1` : `/card/${encodeURIComponent(r.card_id ?? "")}`) as any); };
@@ -146,7 +146,7 @@ export default function Benachrichtigungen() {
                 <View style={{ flex: 1 }}>
                   <Sub>{ART[r.art]} · {wann(ebay ? r.geprueft_am : r.created_at)}</Sub>
                   <Txt bold numberOfLines={2}>{r.titel}</Txt>
-                  {i ? <View style={{ flexDirection: "row", flexWrap: "wrap" }}><Pill label={version(i)} tone="accent" /><Pill label={ebay ? `Gesucht: ab ${conditionLabel(i.condition)}${r.zustand ? ` · laut eBay ${conditionLabel(r.zustand)}` : ""}` : conditionLabel(r.zustand ?? i.condition)} tone="accent" />{ebay && !r.sprache ? null : <Pill label={LANGUAGES.find((l) => l.code === (r.sprache ?? i.language))?.label ?? i.language} tone="accent" />}</View> : null}
+                  {i ? <View style={{ flexDirection: "row", flexWrap: "wrap" }}><Pill label={version(i, r.variant_id)} tone="accent" /><Pill label={ebay ? `Gesucht: ab ${conditionLabel(i.condition)}${r.zustand ? ` · laut eBay ${conditionLabel(r.zustand)}` : ""}` : conditionLabel(r.zustand ?? i.condition)} tone="accent" />{ebay && !r.sprache ? null : <Pill label={LANGUAGES.find((l) => l.code === (r.sprache ?? i.language))?.label ?? i.language} tone="accent" />}</View> : null}
                   {r.text ? <Sub numberOfLines={6}>{r.text}</Sub> : null}
                   <Txt bold style={{ fontSize: 18, marginTop: 4 }}>{eur(ebay ? gesamt : r.preis)}{pz != null && pz > 0 ? `  (−${pz} %)` : ""}</Txt>
                   <Sub>{ebay ? `${r.auktion ? "Aktuelles Gebot" : "Sofortkauf"} ${eur(r.preis)}${r.versand != null ? ` + ${eur(r.versand)} Versand` : ""} · ` : ""}{r.vergleich != null ? (ebay ? `Vergleich: ${eur(r.vergleich)} (Cardmarket, ${r.vergleich_quelle ?? ""})` : `${(r.vergleich_quelle ?? "Vergleich").replace(/^./, (c) => c.toUpperCase())}: ${eur(r.vergleich)}`) : ""}{!ebay ? `\nGeprüft ${wann(r.geprueft_am)}${r.angebote ? ` · ${r.angebote} ${r.angebote === 1 ? "Angebot" : "Angebote"}` : ""}` : ""}</Sub>

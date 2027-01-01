@@ -9,8 +9,8 @@ import { HoloFoil } from "../../components/HoloFoil";
 import { FehlerMelden } from "../../components/FehlerMelden";
 import { FormValues, ItemForm } from "../../components/ItemForm";
 import { bildQuelle, BOOSTER_ICON, Btn, CardImg, Chip, Field, H, Panel, Pill, Row, Screen, Segmented, Stat, Sub, Txt } from "../../components/ui";
-import { CondPrice, ITEM_SELECT, Item, PriceRow, Value, findCond, latestCondPrices, latestPrices, priceGuideFits, valuesForItems, jaLinkProduct, pickVariant, wunschSprachen } from "../../lib/data";
-import { LANGUAGES, ebaySoldUrl, ausBesseremZustand, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, reverseAusblenden, glanzArt, bereinigeName, conditionLabel, ersatzHinweis, deToIso, eur, isoToDe, setTitle, todayDe } from "../../lib/labels";
+import { CondPrice, ITEM_SELECT, Item, PriceRow, Value, findCond, latestCondPrices, latestPrices, priceGuideFits, valuesForItems, jaLinkProduct, pickVariant, wunschSprachen, wunschSuchen, wunschVersionen } from "../../lib/data";
+import { FINISH_LABEL, LANGUAGES, variantLabels, ebaySoldUrl, ausBesseremZustand, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, reverseAusblenden, glanzArt, bereinigeName, conditionLabel, ersatzHinweis, deToIso, eur, isoToDe, setTitle, todayDe } from "../../lib/labels";
 import { kleinanzeigenUrl } from "../../lib/sealed";
 import { AndereAusgaben } from "../../components/AndereAusgaben";
 import { WunschFormular, WunschWerte } from "../../components/WunschFormular";
@@ -72,19 +72,24 @@ export default function ItemScreen() {
 
   if (!item) return <Screen><Sub style={{ padding: 16 }}>Lade …</Sub></Screen>;
   const variants = item.cards.card_variants ?? [];
-  const v = pickVariant(item, variants);
-  // Wunsch mit mehreren Sprachen: gezeigt werden Preis und Angebote der günstigsten; je Sprache gibt es einen eigenen Link
+  // Wunsch mit mehreren Versionen/Sprachen: gezeigt wird die günstigste Kombination, je Kombination gibt es einen eigenen Link
+  const zeig = item.status === "wishlist" && val?.version ? { ...item, ...val.version } : item;
+  const suchen = item.status === "wishlist" ? wunschSuchen(item) : [item], vNamen = variantLabels(variants), mehrVersionen = item.status === "wishlist" && wunschVersionen(item).length > 1;
+  const vName = (x: { variant_id: string | null; finish: string }) => vNamen.get(x.variant_id ?? "") ?? FINISH_LABEL[x.finish] ?? x.finish;
+  const sucheName = (x: { variant_id: string | null; finish: string; language: string }) => (mehrVersionen ? `${vName(x)} · ` : "") + sprName(x.language);
+  const sucheUrl = (x: typeof item) => { const xv = pickVariant(x, variants); return cardmarketUrl({ ...urlOpts, productId: xv?.cardmarket_product_id ?? jaProduct, languageCode: cmLanguage(item.cards.set_id, x.language), reverse: reverseFilterApplies(x.finish, variants), ohneReverse: reverseAusblenden(xv, variants), firstEd: x.is_first_edition }); };
+  const v = pickVariant(zeig, variants);
   const sprachen = item.status === "wishlist" ? wunschSprachen(item) : [item.language], spr = val?.lang ?? item.language, sprName = (c: string) => LANGUAGES.find((l) => l.code === c)?.label ?? c;
-  const urlOpts = { directUrl: item.cards.cardmarket_url, productId: v?.cardmarket_product_id ?? jaProduct, languageCode: cmLanguage(item.cards.set_id, spr), condition: item.is_graded ? "MT" : item.condition, reverse: reverseFilterApplies(item.finish, variants), ohneReverse: reverseAusblenden(v, variants), firstEd: item.is_first_edition };
+  const urlOpts = { directUrl: item.cards.cardmarket_url, productId: v?.cardmarket_product_id ?? jaProduct, languageCode: cmLanguage(item.cards.set_id, spr), condition: item.is_graded ? "MT" : item.condition, reverse: reverseFilterApplies(zeig.finish, variants), ohneReverse: reverseAusblenden(v, variants), firstEd: zeig.is_first_edition };
   const url = cardmarketUrl(urlOpts);
   const urlDe = cardmarketUrl({ ...urlOpts, germanOnly: true });
-  const rev = item.finish === "reverse_holo";
-  const glanz = glanzArt(item.finish, v?.finish === item.finish ? v?.subtype : null, rarity);
+  const rev = zeig.finish === "reverse_holo";
+  const glanz = glanzArt(zeig.finish, v?.finish === zeig.finish ? v?.subtype : null, rarity);
   const fits = priceGuideFits(item.language, v);
   const trend = row && fits ? (rev ? row.trend_foil : row.trend) : null;
   const low = row && fits ? (rev ? row.low_foil : row.low) : null;
   const urlPlain = cardmarketUrl({ productId: v?.cardmarket_product_id ?? jaProduct, directUrl: item.cards.cardmarket_url });
-  const deCond = findCond({ ...item, language: spr }, cond, "DE");
+  const deCond = findCond({ ...zeig, language: spr }, cond, "DE");
   const kindLabel = val
     ? val.kind === "zustand" && item.status === "wishlist" && (val.priceCondition === item.condition || ausBesseremZustand(item.condition, val.priceCondition)) ? `Günstigstes Angebot ab ${conditionLabel(item.condition)} · dieses ist ${conditionLabel(val.priceCondition ?? item.condition)}`
     : val.kind === "zustand" ? `${ausBesseremZustand(item.condition, val.priceCondition) ? `Höchstens · günstigstes Angebot in ${conditionLabel(val.priceCondition!)}` : val.priceCondition ? `Median der Angebote · ${conditionLabel(val.priceCondition)}` : `Günstigstes Angebot · ${conditionLabel(item.condition)}`} · alle Verkäufer${val.at ? ` · Stand ${new Date(val.at).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}` : ""}`
@@ -94,7 +99,7 @@ export default function ItemScreen() {
     : "";
 
   const save = async (vals: FormValues) => {
-    const { error } = await supabase.from("collection_items").update(isWish ? { ...vals, status: "owned", wunsch_sprachen: null } : vals).eq("id", item.id);
+    const { error } = await supabase.from("collection_items").update(isWish ? { ...vals, status: "owned", wunsch_sprachen: null, wunsch_versionen: null } : vals).eq("id", item.id);
     if (error) throw new Error(error.message);
     if (isWish) Alert.alert("In der Sammlung", `${cardName(item.cards)} liegt jetzt in deiner Sammlung.`);
     router.back();
@@ -110,17 +115,17 @@ export default function ItemScreen() {
   const refreshLive = async () => {
     setLiveBusy(true); setLiveMsg("");
     try {
-      const erg = await Promise.all(sprachen.map(async (s) => {
+      const erg = await Promise.all(suchen.map(async (x) => {
         const { data, error } = await supabase.functions.invoke("live-price", {
-          body: { card_id: item.card_id, variant_id: v?.id ?? null, language: cmLanguage(item.cards.set_id, s), condition: item.condition, finish: item.finish, first_ed: item.is_first_edition },
+          body: { card_id: item.card_id, variant_id: pickVariant(x, variants)?.id ?? null, language: cmLanguage(item.cards.set_id, x.language), condition: item.condition, finish: x.finish, first_ed: x.is_first_edition },
         });
         if (error) throw new Error(error.message);
         if ((data as any)?.error) throw new Error((data as any).error);
-        return { s, d: data as { all: number | null; de: number | null; offers: number; fallback?: boolean; price_condition?: string } };
+        return { x, d: data as { all: number | null; de: number | null; offers: number; fallback?: boolean; price_condition?: string } };
       }));
       setCond(await latestCondPrices([item.card_id]));
       setVal((await valuesForItems([item])).get(item.id) ?? null);
-      setLiveMsg(erg.map(({ s, d }) => (erg.length > 1 ? `${sprName(s)}: ` : "") + (d.all == null ? "Aktuell kein Angebot in diesem Zustand auf Cardmarket." : `Aktualisiert: ${eur(d.all)} (alle Verkäufer, ${d.offers} Angebote)${d.de != null ? ` · ${eur(d.de)} (nur Deutschland)` : ""}${d.fallback && d.price_condition ? ` · ${ersatzHinweis(item.condition, d.price_condition)}` : ""}`)).join("\n"));
+      setLiveMsg(erg.map(({ x, d }) => (erg.length > 1 ? `${sucheName(x)}: ` : "") + (d.all == null ? "Aktuell kein Angebot in diesem Zustand auf Cardmarket." : `Aktualisiert: ${eur(d.all)} (alle Verkäufer, ${d.offers} Angebote)${d.de != null ? ` · ${eur(d.de)} (nur Deutschland)` : ""}${d.fallback && d.price_condition ? ` · ${ersatzHinweis(item.condition, d.price_condition)}` : ""}`)).join("\n"));
     } catch (e: any) { setLiveMsg(`Preis konnte nicht geladen werden: ${e.message ?? e}`); }
     setLiveBusy(false);
   };
@@ -201,8 +206,8 @@ export default function ItemScreen() {
           {val ? (
             <>
               <Txt bold style={{ fontSize: 24 }}>{eur(val.price)}{item.quantity > 1 ? `  ·  ${eur(val.price * item.quantity)} gesamt` : ""}</Txt>
-              <Sub>{sprachen.length > 1 && val.lang ? `${sprName(val.lang)} · ` : ""}{kindLabel}</Sub>
-              {sprachen.length > 1 && val.kind !== "eigen" ? <Sub>{sprachen.map((s) => { const c = findCond({ ...item, language: s }, cond, "alle"); return `${sprName(s)}: ${c ? eur(Number(c.price)) : "noch kein Angebot gemessen"}`; }).join("\n")}</Sub> : null}
+              <Sub>{suchen.length > 1 && val.lang ? `${sucheName({ ...zeig, language: val.lang })} · ` : ""}{kindLabel}</Sub>
+              {suchen.length > 1 && val.kind !== "eigen" ? <Sub>{suchen.map((x) => { const c = findCond(x, cond, "alle"); return `${sucheName(x)}: ${c ? eur(Number(c.price)) : "noch kein Angebot gemessen"}`; }).join("\n")}</Sub> : null}
               {val?.kind === "zustand" && val.priceCondition ? <Sub style={{ color: "#c2410c", fontWeight: "600" }}>{ersatzHinweis(item.condition, val.priceCondition)}</Sub> : null}
             </>
           ) : <Sub>{row && !fits ? "Kein Preis angezeigt: Cardmarket führt diese Karte nur als gemeinsames Produkt für mehrere Sprachen, ein Preis wäre ungenau. Schau über den Link ohne Filter nach und trag unten einen eigenen Wert ein." : "Kein Preis vorhanden. Du kannst unten einen eigenen Wert eintragen."}</Sub>}
@@ -308,7 +313,7 @@ export default function ItemScreen() {
           {isWish && <AufklappZeile title="Wunsch ändern" sub="Version (z. B. nur Reverse Holo), Sprachen, Zustand" open={openWunsch} onPress={() => setOpenWunsch((x) => !x)} />}
           {isWish && openWunsch && (
             <View style={{ padding: 16 }}>
-              <WunschFormular key={item.id} variants={variants} region={item.cards.sets?.region ?? "international"} start={{ variant_id: v?.id ?? null, finish: item.finish, is_first_edition: item.is_first_edition, language: item.language, wunsch_sprachen: item.wunsch_sprachen ?? null, condition: item.condition }} onSave={wunschSpeichern} />
+              <WunschFormular key={item.id} variants={variants} region={item.cards.sets?.region ?? "international"} start={{ variant_id: pickVariant(item, variants)?.id ?? null, finish: item.finish, is_first_edition: item.is_first_edition, language: item.language, wunsch_sprachen: item.wunsch_sprachen ?? null, wunsch_versionen: item.wunsch_versionen ?? null, condition: item.condition }} onSave={wunschSpeichern} />
               {wunschInfo ? <Sub>{wunschInfo}</Sub> : null}
               <AndereAusgaben item={item} />
             </View>
@@ -329,8 +334,8 @@ export default function ItemScreen() {
           <AufklappZeile title="Preise & Cardmarket" sub="Links zu Cardmarket, eBay und Kleinanzeigen" open={openPreise} onPress={() => setOpenPreise((x) => !x)} />
           {openPreise && (
             <View style={{ padding: 16 }}>
-          {url && sprachen.length === 1 && <Btn kind="ghost" title="Auf Cardmarket ansehen (alle Verkäufer)" onPress={() => Linking.openURL(url)} />}
-          {url && sprachen.length > 1 && sprachen.map((s) => <Btn key={s} kind="ghost" title={`Auf Cardmarket ansehen (${sprName(s)})`} onPress={() => Linking.openURL(cardmarketUrl({ ...urlOpts, languageCode: cmLanguage(item.cards.set_id, s) })!)} />)}
+          {url && suchen.length === 1 && <Btn kind="ghost" title="Auf Cardmarket ansehen (alle Verkäufer)" onPress={() => Linking.openURL(url)} />}
+          {url && suchen.length > 1 && suchen.map((x) => <Btn key={`${x.variant_id}|${x.language}`} kind="ghost" title={`Auf Cardmarket ansehen (${sucheName(x)})`} onPress={() => { const u = sucheUrl(x); if (u) Linking.openURL(u); }} />)}
           {urlDe && <Btn kind="ghost" title="Auf Cardmarket ansehen (nur Deutschland)" onPress={() => Linking.openURL(urlDe)} />}
           {urlPlain && !val && <Btn kind="ghost" title="Auf Cardmarket ansehen (ohne Filter)" onPress={() => Linking.openURL(urlPlain)} />}
           <Btn kind="ghost" title="eBay: verkaufte Artikel" onPress={() => Linking.openURL(ebaySoldUrl(item.cards.name_en ?? cardName(item.cards), item.cards.number, item.cards.sets?.name_en))} />
