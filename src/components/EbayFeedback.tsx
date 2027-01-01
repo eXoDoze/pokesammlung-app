@@ -6,7 +6,7 @@ import { Btn, Chip, Field, Row, Sub, Txt } from "./ui";
 export type EbayAngebot = { schluessel: string; art: string; titel: string; text: string | null; url: string | null; bild_url: string | null; card_id: string | null; item_id: string | null; sprache: string | null; zustand: string | null; preis: number | null; versand: number | null; vergleich: number | null };
 const GRUENDE = [["gut", "👍 Guter Fund"], ["sprache", "Falsche Sprache"], ["zustand", "Zustand zu schlecht"], ["falsche_karte", "Falsche Karte/Version"], ["faelschung", "Fälschung/Nachdruck"], ["preis", "Preis nicht gut"], ["sonstiges", "Etwas anderes"]] as const;
 // Cardmarket prüft Sprache und Version selbst: dort zählen andere Gründe
-const GRUENDE_CM = [["gut", "👍 Guter Fund"], ["nicht_gefunden", "Angebot nicht gefunden"], ["zustand", "Zustand zu schlecht"], ["preis", "Preis nicht gut"], ["falsche_karte", "Falsche Karte/Version"], ["sprache", "Falsche Sprache"], ["sonstiges", "Etwas anderes"]] as const;
+const GRUENDE_CM = [["gut", "👍 Guter Fund"], ["nicht_gefunden", "Angebot nicht gefunden"], ["versand", "Verschickt nicht nach Deutschland"], ["zustand", "Zustand zu schlecht"], ["preis", "Preis nicht gut"], ["falsche_karte", "Falsche Karte/Version"], ["sprache", "Falsche Sprache"], ["sonstiges", "Etwas anderes"]] as const;
 
 // Merkt sich das Urteil (eBay und Cardmarket): bewertete Angebote (außer "gut") werden nicht noch einmal gemeldet;
 // bei Cardmarket erst wieder, wenn es mindestens 10 % günstiger wird (preisfaelle_pruefen)
