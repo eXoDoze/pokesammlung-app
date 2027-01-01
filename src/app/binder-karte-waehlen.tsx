@@ -1,7 +1,8 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, Text, View } from "react-native";
-import { Btn, Chip, Empty, Field, Pill, Row, Screen, Segmented, Sub, Thumb } from "../components/ui";
+import { Btn, Chip, Empty, Pill, Row, Screen, Segmented, Sub, Thumb } from "../components/ui";
+import { FilterKarte, KartenFilterLeiste, ausfuehrungen, seltenheitName, useKartenFilter, zustandKey } from "../components/KartenFilter";
 import { Slot, moveSlot, placeItem } from "../lib/binder";
 import { Item } from "../lib/data";
 import { FINISH_LABEL, cardName, conditionLabel, setTitle } from "../lib/labels";
@@ -10,9 +11,14 @@ import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
 
 type Tab = "ohne" | "platz" | "sammlung";
+type Zeile = { key: string; item: Item; slotRow?: Slot };
+const beschreibe = ({ item: i }: Zeile): FilterKarte => ({
+  name: cardName(i.cards), suche: [i.cards.name_en, i.cards.name_de, i.cards.name_ja, i.cards.sets?.name_de, i.cards.sets?.name_en], nummer: i.cards.number, set: setTitle(i.cards.sets as any), seltenheit: seltenheitName(i.cards.rarity),
+  sprachen: [i.language], ausfuehrungen: ausfuehrungen(i), zustaende: [zustandKey(i)],
+});
 
 // Schlanke Abfrage nur für diese Auswahl (ohne alle Kartenvarianten) – sonst wird das Handy bei vielen Karten sehr langsam
-const PICK_SELECT = "id,quantity,finish,condition,language,is_graded,grading_company,grade,cards(id,name_en,name_de,name_ja,name_ko,name_zh,number,image_url,sets(name_en,name_de,name_ja,name_ko,name_zh,region))";
+const PICK_SELECT = "id,quantity,finish,is_first_edition,is_shadowless,condition,language,is_graded,grading_company,grade,cards(id,name_en,name_de,name_ja,name_ko,name_zh,number,rarity,image_url,sets(name_en,name_de,name_ja,name_ko,name_zh,region))";
 
 // Karte für einen leeren Binder-Platz auswählen:
 //  "Ohne Platz"  = Karten, die schon im Binder liegen, aber noch keinen Platz haben (einsortieren)
@@ -29,7 +35,6 @@ export default function BinderKarteWaehlen() {
   const [items, setItems] = useState<Item[]>([]);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [total, setTotal] = useState<Map<string, number>>(new Map());
-  const [q, setQ] = useState("");
   const [busy, setBusy] = useState(true);
   const [ready, setReady] = useState(false);
 
@@ -87,16 +92,13 @@ export default function BinderKarteWaehlen() {
   const nOhne = slots.filter((s) => s.page == null).length;
   const nPlatz = slots.length - nOhne;
 
-  const match = (it: Item | null) => {
-    const s = q.trim().toLowerCase();
-    return !!it && (!s || [it.cards.name_en, it.cards.name_de, it.cards.name_ja, it.cards.number, it.cards.sets?.name_de, it.cards.sets?.name_en].some((x) => x?.toLowerCase().includes(s)));
-  };
-  const rows: { key: string; item: Item; slotRow?: Slot }[] = useMemo(() => {
-    if (tab === "sammlung") return items.filter((i) => match(i) && (total.get(i.id) ?? 0) < i.quantity).map((i) => ({ key: i.id, item: i }));
-    return slots.filter((s) => (tab === "ohne" ? s.page == null : s.page != null) && match(s.item))
+  const auswahl = useMemo<Zeile[]>(() => {
+    if (tab === "sammlung") return items.filter((i) => (total.get(i.id) ?? 0) < i.quantity).map((i) => ({ key: i.id, item: i }));
+    return slots.filter((s) => s.item && (tab === "ohne" ? s.page == null : s.page != null))
       .sort((a, b) => (a.page ?? 0) - (b.page ?? 0) || (a.slot ?? 0) - (b.slot ?? 0))
       .map((s) => ({ key: s.id, item: s.item as Item, slotRow: s }));
-  }, [tab, items, slots, q, total]);
+  }, [tab, items, slots, total]);
+  const { liste: rows, leiste } = useKartenFilter(auswahl, beschreibe);
 
   const pick = async (r: { item: Item; slotRow?: Slot }) => {
     const p = Number(page), sl = Number(slot);
@@ -118,7 +120,7 @@ export default function BinderKarteWaehlen() {
           </Row>
         )}
         <Btn kind="ghost" title="＋ Neue Karte im Katalog suchen und hinzufügen" onPress={() => router.push(`/binder-neue-karte?binderId=${binderId}&page=${page}&slot=${slot}` as any)} />
-        <Field label="" value={q} onChangeText={setQ} placeholder="Karte suchen: Name, Nummer oder Set" />
+        <KartenFilterLeiste leiste={leiste} platzhalter="Karte suchen: Name, Nummer oder Set" ohnePreis ohneLayout />
         <Sub>Platz {Number(slot) + 1} auf Seite {Number(page) + 1} · {rows.length} Karten{tab === "platz" ? " · Tippen verschiebt die Karte hierher" : tab === "ohne" ? " · Tippen sortiert die Karte hier ein" : ""}</Sub>
       </View>
       <FlatList data={rows} keyExtractor={(r) => r.key} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"

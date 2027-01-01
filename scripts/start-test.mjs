@@ -111,6 +111,24 @@ const SEITEN = [
   ["Sealed-Produkt (Wunschliste)", "/sealed/5002", ["Gekauft? In die Sammlung", "Auf der Wunschliste"]],
   ["Sealed-Produkt (Ausreißerpreis)", "/sealed/5003", ["30,00", "Verkauft für 45,00"]],
   ["Mastersets", "/mastersets", []],
+  ["Kartentyp", "/tag/ex", ["Testikus", "Filter", "Nur fehlende"]],
+  ["Binder-Platz füllen", "/binder-karte-waehlen?binderId=binder-1&page=0&slot=1", ["Filter", "Sortierung"]],
+  ...[["Bestand", "/bestand", "Probella", "Testikus", "Reverse Holo (1)"], ["Set", "/set/test1", "Probella", "Testikus", "Englisch"], ["Wunschliste", "/wunschliste", "Testikus", "Elite Trainer", "Englisch (1)"]].map(([n, pfad, da, weg, filter]) =>
+    // dieselbe Filterleiste in allen Ansichten: öffnen, auswählen, als Liste und Raster anzeigen, zurücksetzen
+    [`Filter: ${n}`, pfad, ["Filter"], async (page, fehler) => {
+      await page.getByLabel("Filter öffnen").click();
+      for (const g of ["Sprache", "Ausführung", "Zustand", "Seltenheit", "Set"]) if (!(await page.getByText(g, { exact: true }).count())) fehler.push(`Filtergruppe fehlt: ${g}`);
+      await page.waitForTimeout(500);
+      if (process.env.ALLE_BILDER) await page.screenshot({ path: join(process.env.ALLE_BILDER, `Filter-offen-${n}.png`) });
+      if (n === "Set") { await page.getByText("Deutsch (2)").click(); await page.getByText("2 anzeigen").click(); weg = "Musterion"; }
+      else { await page.getByText(filter).last().click(); await page.getByText("1 anzeigen").click(); }
+      for (const l of ["Als Raster anzeigen", "Als Liste anzeigen"]) {
+        await page.getByLabel(l).click(); await page.waitForTimeout(500);
+        if (!(await page.getByText(da).count())) fehler.push(`${l}: ${da} fehlt`);
+        if (await page.getByText(weg).count()) fehler.push(`${l}: ${weg} sollte ausgefiltert sein`);
+        if (process.env.ALLE_BILDER) await page.screenshot({ path: join(process.env.ALLE_BILDER, `${l}-${n}.png`) });
+      }
+    }]),
   ["Binder", "/binder-liste", ["Testbinder"]],
 ];
 const FEHLERTEXT = "Hier ist etwas schiefgelaufen";
@@ -134,13 +152,14 @@ await ctx.route((u) => u.origin !== BASIS, async (route) => {
 });
 
 let kaputt = 0;
-for (const [name, pfad, texte] of SEITEN) {
+for (const [name, pfad, texte, schritte] of SEITEN) {
   const page = await ctx.newPage(), fehler = [];
   page.on("pageerror", (e) => fehler.push(`Absturz: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_FAILED/.test(m.text())) fehler.push(`Konsole: ${m.text().slice(0, 300)}`); });
   await page.goto(BASIS + pfad);
   for (const t of texte) await page.getByText(t).first().waitFor({ state: "attached", timeout: 15000 }).catch(() => fehler.push(`Text fehlt: "${t}"`));
   await page.waitForTimeout(1500);
+  if (schritte) await schritte(page, fehler).catch((e) => fehler.push(`Bedienung: ${e.message.slice(0, 300)}`));
   const inhalt = (await page.locator("body").innerText()).trim();
   if (inhalt.includes(FEHLERTEXT)) fehler.push("Fehlerseite wird angezeigt");
   if (inhalt.length < 20) fehler.push("Seite ist leer");

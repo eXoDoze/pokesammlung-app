@@ -1,7 +1,8 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, Text, View, useWindowDimensions } from "react-native";
-import { BOOSTER_ICON, CardImg, Chip, Dropdown, Empty, Field, Pill, Row, Screen, Segmented, Sub, Thumb } from "../components/ui";
+import { BOOSTER_ICON, CardImg, Chip, Empty, Pill, Row, Screen, Segmented, Sub, Thumb } from "../components/ui";
+import { FilterKarte, KartenFilterLeiste, ausfuehrungen, seltenheitName, useKartenFilter, zustandKey } from "../components/KartenFilter";
 import { Item, Value, fetchItems, valuesForItems } from "../lib/data";
 import { FINISH_LABEL, cardName, conditionLabel, eur, isoToDe, setTitle, stampLabel } from "../lib/labels";
 import { useApp } from "../lib/session";
@@ -17,14 +18,11 @@ export default function Bestand() {
   const [items, setItems] = useState<Item[]>([]);
   const [vals, setVals] = useState<Map<string, Value>>(new Map());
   const [levels, setLevels] = useState<Record<string, string>>({});
-  const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [priceFilter, setPriceFilter] = useState<"alle" | "ohne_zustand" | "ohne_kauf" | "verkauf">(params.filter === "verkauf" ? "verkauf" : "alle");
   const [binderFilter, setBinderFilter] = useState<string>("alle"); // alle | keiner | irgendeiner | <Binder-ID>
   const [binders, setBinders] = useState<Binder[]>([]);
   const [inBinders, setInBinders] = useState<Map<string, Set<string>>>(new Map()); // Sammlungseintrag -> Binder-IDs
-  const [layout, setLayout] = useState<"liste" | "raster">("liste");
-  const [sort, setSort] = useState<"standard" | "az" | "za" | "preis_auf" | "preis_ab">("standard");
   const { width: winW } = useWindowDimensions();
   const GCOLS = 3, GGAP = 10;
   const gridW = Math.floor((Math.min(winW, 760) - 32 - GGAP * (GCOLS - 1)) / GCOLS);
@@ -60,9 +58,8 @@ export default function Bestand() {
   }, [active, view]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const list = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    const out = items.filter((i) => {
+  const auswahl = useMemo(() => {
+    return items.filter((i) => {
       if (view === "owned" && priceFilter !== "alle") {
         const v = vals.get(i.id);
         if (priceFilter === "ohne_zustand" && v?.kind === "zustand") return false;
@@ -75,22 +72,16 @@ export default function Bestand() {
         if (binderFilter === "irgendeiner" && !b?.size) return false;
         if (binderFilter !== "keiner" && binderFilter !== "irgendeiner" && !b?.has(binderFilter)) return false;
       }
-      return !s || [i.cards.name_en, i.cards.name_de, i.cards.name_ja, i.cards.number, i.cards.sets?.name_de, i.cards.sets?.name_en].some((x) => x?.toLowerCase().includes(s));
+      return true;
     });
-    if (sort === "standard") return out;
-    // Sortierung: Preis = der in der Zeile angezeigte Betrag (Preis x Anzahl, bei Verkauften der Erlös); Einträge ohne Preis stehen immer am Ende
-    const amount = (i: Item): number => {
-      if (view === "closed") return i.sold_price != null ? i.sold_price * i.quantity : 0;
-      const v = vals.get(i.id); return v ? v.price * i.quantity : 0;
-    };
-    const name = (i: Item) => cardName(i.cards) || "";
-    return [...out].sort((a, b) => {
-      if (sort === "az" || sort === "za") { const c = name(a).localeCompare(name(b), "de", { sensitivity: "base", numeric: true }); return sort === "az" ? c : -c; }
-      const pa = amount(a), pb = amount(b);
-      if (pa === pb) return name(a).localeCompare(name(b), "de", { sensitivity: "base", numeric: true });
-      return sort === "preis_auf" ? pa - pb : pb - pa;
-    });
-  }, [items, q, vals, view, priceFilter, sort, binderFilter, inBinders]);
+  }, [items, vals, view, priceFilter, binderFilter, inBinders]);
+  const beschreibe = useCallback((i: Item): FilterKarte => ({
+    name: cardName(i.cards) || "", suche: [i.cards.name_en, i.cards.name_de, i.cards.name_ja, i.cards.sets?.name_de, i.cards.sets?.name_en, i.cards.sets?.name_ja], nummer: i.cards.number, set: setTitle(i.cards.sets as any), seltenheit: seltenheitName(i.cards.rarity),
+    sprachen: [i.language], ausfuehrungen: ausfuehrungen(i), zustaende: [zustandKey(i)],
+    // Sortierung nach dem in der Zeile angezeigten Betrag (Preis x Anzahl, bei Verkauften der Erlös)
+    preis: view === "closed" ? (i.sold_price != null ? i.sold_price * i.quantity : null) : vals.has(i.id) && vals.get(i.id) ? vals.get(i.id)!.price * i.quantity : null,
+  }), [vals, view]);
+  const { liste: list, leiste, layout } = useKartenFilter(auswahl, beschreibe);
   const noPriceCount = useMemo(() => items.filter((i) => vals.get(i.id)?.kind !== "zustand").length, [items, vals]);
   const noPurchaseCount = useMemo(() => items.filter((i) => i.purchase_price == null && !i.self_pulled && !i.gifted).length, [items]);
 
@@ -121,9 +112,6 @@ export default function Bestand() {
         <View style={{ marginBottom: 10 }}>
           <Segmented value={view} onChange={(v) => setView(v as "owned" | "closed")} options={[{ value: "owned", label: "Bestand" }, { value: "closed", label: "Verkauft & getauscht" }]} />
         </View>
-        <View style={{ marginBottom: 10 }}>
-          <Segmented value={layout} onChange={(v) => setLayout(v as "liste" | "raster")} options={[{ value: "liste", label: "Liste" }, { value: "raster", label: "Raster" }]} />
-        </View>
         {view === "owned" && (
           <Row>
             <Chip label="Alle" on={priceFilter === "alle"} onPress={() => setPriceFilter("alle")} />
@@ -138,12 +126,7 @@ export default function Bestand() {
             <Chip label={`In keinem Binder (${noBinderCount})`} on={binderFilter === "keiner"} onPress={() => setBinderFilter(binderFilter === "keiner" ? "alle" : "keiner")} />
           </Row>
         )}
-        <View style={{ flexDirection: "row", marginBottom: 8 }}>
-          <Dropdown label="Sortierung" value={sort} onChange={(v) => setSort(v as typeof sort)} options={[
-            { value: "standard", label: "Standard" }, { value: "az", label: "A–Z" }, { value: "za", label: "Z–A" },
-            { value: "preis_auf", label: "Preis aufsteigend" }, { value: "preis_ab", label: "Preis absteigend" }]} />
-        </View>
-        <Field label="" value={q} onChangeText={setQ} placeholder="In meiner Sammlung suchen: Name, Nummer oder Set" />
+        <KartenFilterLeiste leiste={leiste} platzhalter="In meiner Sammlung suchen: Name, Nummer oder Set" />
         <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 4 }}>
           <Sub>{sum.cnt} Karten · {list.length} Einträge{view === "closed" ? " · Erlös" : ""}</Sub>
           <Text style={{ color: t.text, fontWeight: "800", fontSize: 13 }}>{eur(sum.value)}</Text>
@@ -165,7 +148,7 @@ export default function Bestand() {
         columnWrapperStyle={layout === "raster" ? { gap: GGAP, marginBottom: GGAP } : undefined}
         contentContainerStyle={{ padding: 16, paddingTop: 4, maxWidth: 760, width: "100%", alignSelf: "center" }}
         refreshControl={<RefreshControl refreshing={busy} onRefresh={load} />}
-        ListEmptyComponent={<Empty text={view === "closed" ? "Noch nichts verkauft oder getauscht." : "Noch nichts in der Sammlung. Suche ein Pokémon oder öffne ein Set."} />}
+        ListEmptyComponent={<Empty text={items.length ? "Keine passende Karte. Setze die Filter zurück oder ändere die Suche." : view === "closed" ? "Noch nichts verkauft oder getauscht." : "Noch nichts in der Sammlung. Suche ein Pokémon oder öffne ein Set."} />}
         renderItem={({ item: i }) => {
           const v = vals.get(i.id);
           const cost = i.self_pulled || i.gifted ? 0 : i.purchase_price;

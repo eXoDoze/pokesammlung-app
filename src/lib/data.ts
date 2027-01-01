@@ -22,7 +22,7 @@ export type Item = {
   created_at?: string; status?: string; closed_at?: string | null; sold_price?: number | null; closed_note?: string | null;
   cards: {
     id: string; name_en: string | null; name_de: string | null; name_ja: string | null; name_ko?: string | null; name_zh?: string | null;
-    number: string; image_url: string | null; set_id: string; cardmarket_url?: string | null;
+    number: string; rarity?: string | null; image_url: string | null; set_id: string; cardmarket_url?: string | null;
     sets: { name_en: string | null; name_de: string | null; name_ja: string | null; name_ko?: string | null; name_zh?: string | null; region?: string | null } | null;
     card_variants: Variant[];
   };
@@ -44,7 +44,7 @@ export type CondPrice = {
 export type TcgPrice = { card_id: string; snapshot_date: string; market_eur: number | null; low_eur: number | null };
 
 export const ITEM_SELECT =
-  "*, cards(id,name_en,name_de,name_ja,name_ko,name_zh,number,image_url,bild_ersatz,set_id,cardmarket_url, sets(name_en,name_de,name_ja,name_ko,name_zh,region), card_variants(id,finish,subtype,stamps,cardmarket_product_id,cm_version,version_name,asia_product))";
+  "*, cards(id,name_en,name_de,name_ja,name_ko,name_zh,number,rarity,image_url,bild_ersatz,set_id,cardmarket_url, sets(name_en,name_de,name_ja,name_ko,name_zh,region), card_variants(id,finish,subtype,stamps,cardmarket_product_id,cm_version,version_name,asia_product))";
 
 export async function fetchItems(collectionId: string, statuses: string[] = ["owned"]): Promise<Item[]> {
   const out: Item[] = [];
