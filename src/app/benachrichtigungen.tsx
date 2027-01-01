@@ -81,8 +81,8 @@ export default function Benachrichtigungen() {
   };
   const karte = (r: Meldung) => { gelesen([r.id]); router.push((r.sealed_id ? `/sealed/${r.sealed_id}` : r.item_id ? `/item/${r.item_id}?bearbeiten=1` : `/card/${encodeURIComponent(r.card_id ?? "")}`) as any); };
   const entfernen = async (r: Meldung, bewertet = false) => {
-    // eBay-Angebote merken, sonst findet die nächste Suche sie gleich wieder
-    if (r.art.startsWith("ebay") && !bewertet) { try { await ebayBewerten(r, "ausgeblendet"); } catch { /* Entfernen soll trotzdem gehen */ } }
+    // Angebot merken, sonst meldet es die nächste Prüfung gleich wieder (ein gelobtes Angebot behält sein Lob)
+    if (!bewertet && !gelobt.includes(r.id)) { try { await ebayBewerten(r, "ausgeblendet"); } catch { /* Entfernen soll trotzdem gehen */ } }
     setRows((l) => l.filter((x) => x.id !== r.id)); await supabase.from("benachrichtigungen").delete().eq("id", r.id); };
   const speichern = async () => {
     const z = (s: string) => Number(s.replace(",", ".")), pf = Math.round(z(text.pf)), ab = z(text.ab), bis = z(text.bis);
@@ -164,9 +164,9 @@ export default function Benachrichtigungen() {
                 <View style={{ flex: 1 }}><Btn kind="ghost" title={r.item_id ? "Bearbeiten" : "In der App"} onPress={() => karte(r)} /></View>
                 <Btn kind="ghost" title="✕" onPress={() => entfernen(r)} />
               </View>
-              {ebay ? (gelobt.includes(r.id) ? <Sub style={{ marginTop: 8 }}>👍 Danke, dein Feedback ist gespeichert.</Sub>
+              {(gelobt.includes(r.id) ? <Sub style={{ marginTop: 8 }}>👍 Danke, dein Feedback ist gespeichert.</Sub>
                 : fbOffen === r.id ? <EbayFeedback r={r} onFertig={async (g) => { setFbOffen(null); if (g === "gut") setGelobt((l) => [...l, r.id]); else await entfernen(r, true); }} />
-                : <Btn kind="ghost" title="💬 Feedback geben" onPress={() => setFbOffen(r.id)} />) : null}
+                : <Btn kind="ghost" title="💬 Feedback geben" onPress={() => setFbOffen(r.id)} />)}
             </View>
           );
         }}
