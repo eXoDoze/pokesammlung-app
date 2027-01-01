@@ -112,10 +112,19 @@ export function Panel({ children, style }: { children: React.ReactNode; style?: 
   return <View style={[{ backgroundColor: t.card, borderRadius: 20, padding: 16, borderColor: t.line, borderWidth: 1 }, style]}>{children}</View>;
 }
 export function CardImg({ uri, width, height, label, sub, radius = 6, fit = "contain" }: { uri?: string | null; width: number | string; height: number | string; label?: string; sub?: string | null; radius?: number; fit?: "contain" | "cover" }) {
+  // Ein Ladefehler ist meist nur ein Aussetzer (Empfang, zu viele Bilder auf einmal): nach 1,5, 5 und 15 Sekunden erneut versuchen.
+  // Ab dem dritten Versuch bei TCGdex die kleinere Datei, sie kommt auch bei schlechtem Empfang durch.
+  const [versuch, setVersuch] = useState(0);
   const [failed, setFailed] = useState(false);
-  useEffect(() => { setFailed(false); }, [uri]);
+  useEffect(() => { setVersuch(0); setFailed(false); }, [uri]);
+  useEffect(() => {
+    if (!failed || versuch >= 3) return;
+    const w = setTimeout(() => { setVersuch((n) => n + 1); setFailed(false); }, [1500, 5000, 15000][versuch]);
+    return () => clearTimeout(w);
+  }, [failed, versuch]);
   if (uri && !failed) {
-    return <Image source={bildQuelle(uri)} onError={() => setFailed(true)} style={{ width: width as any, height: height as any, borderRadius: radius }} contentFit={fit} />;
+    const adresse = versuch >= 2 && uri.includes("assets.tcgdex.net") ? uri.replace("/high.webp", "/low.webp") : uri;
+    return <Image key={versuch} source={bildQuelle(adresse)} onError={() => setFailed(true)} style={{ width: width as any, height: height as any, borderRadius: radius }} contentFit={fit} />;
   }
   // Keine Bild-Datei: gezeichnete Kartenrückseite (Name klein darunter)
   return (
