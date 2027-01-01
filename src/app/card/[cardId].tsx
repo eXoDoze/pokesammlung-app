@@ -8,7 +8,7 @@ import { FehlerMelden } from "../../components/FehlerMelden";
 import { HoloFoil } from "../../components/HoloFoil";
 import { bildQuelle, CardImg, Btn, Chip, Field, Panel, Pill, Row, Screen, Stat, Sub, Txt } from "../../components/ui";
 import { CondPrice, PriceRow, Variant, jaLinkProduct, latestCondPrices, latestPrices, ITEM_SELECT, Item, priceGuideFits, valuesForItems, Value } from "../../lib/data";
-import { CONDITIONS, FINISH_LABEL, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, reverseAusblenden, WUNSCH_ZUSTAND, glanzArt, bereinigeName, ebaySoldUrl, ersatzHinweis, eur, isFirstEd, isShadowless, variantBadge, variantLabel, variantLabels, setTitle, stampLabel } from "../../lib/labels";
+import { CONDITIONS, FINISH_LABEL, cardName, cardmarketUrl, cmLanguage, reverseFilterApplies, reverseAusblenden, WUNSCH_ZUSTAND, wunschStart, glanzArt, bereinigeName, ebaySoldUrl, ersatzHinweis, eur, isFirstEd, isShadowless, variantBadge, variantLabel, variantLabels, setTitle, stampLabel } from "../../lib/labels";
 import { kleinanzeigenUrl } from "../../lib/sealed";
 import { useApp } from "../../lib/session";
 import { SUPABASE_URL } from "../../lib/config";
@@ -70,7 +70,7 @@ export default function CardScreen() {
         setWish(((w.data ?? [])[0] ?? null) as any as Item | null);
       }
       if (c) {
-        setLang(c.sets?.region === "japan" ? "ja" : "de");
+        setLang(c.sets?.region === "japan" ? "ja" : wunschStart(null, c.set_id).language);
         setPrices(await latestPrices(c.card_variants.map((v) => v.cardmarket_product_id).filter(Boolean) as number[]));
       }
     })();
@@ -110,7 +110,7 @@ export default function CardScreen() {
     if (!active) return Alert.alert("Keine Sammlung gewählt");
     const v = card.card_variants[0];
     const { data, error } = await supabase.from("collection_items").insert({
-      collection_id: active.id, card_id: card.id, status: "wishlist", quantity: 1, condition: WUNSCH_ZUSTAND, language: lang, is_graded: false,
+      collection_id: active.id, card_id: card.id, status: "wishlist", quantity: 1, condition: WUNSCH_ZUSTAND, ...wunschStart(card.sets?.region, card.set_id), is_graded: false,
       variant_id: v?.id ?? null, finish: v?.finish ?? "non_holo", is_first_edition: v ? isFirstEd(v.subtype, v.stamps) : false, is_shadowless: v ? isShadowless(v.subtype) : false,
     }).select(ITEM_SELECT).single();
     if (error) return Alert.alert("Fehler", error.message);

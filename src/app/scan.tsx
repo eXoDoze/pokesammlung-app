@@ -8,7 +8,7 @@ import { FormValues, ItemForm } from "../components/ItemForm";
 import { MesseCheck } from "../components/MesseCheck";
 import type { Variant } from "../lib/data";
 import { Hit, OcrLine, Parsed, allowedRegions, exactName, nameMatchScore, parseOcr, scoreHit } from "../lib/ocrParser";
-import { cardName, isFirstEd, isShadowless, WUNSCH_ZUSTAND } from "../lib/labels";
+import { cardName, isFirstEd, isShadowless, WUNSCH_ZUSTAND, wunschStart } from "../lib/labels";
 import { ImageHit, identifyByImage, lastScanError, mergeImageHits, warmUpScanServer } from "../lib/imageScan";
 import { ZielSammlung } from "../components/ZielSammlung";
 import { useApp } from "../lib/session";
@@ -272,7 +272,7 @@ export default function Scan() {
     const { data: vs } = await supabase.from("card_variants").select("id,finish,subtype,stamps").eq("card_id", h.id);
     const v: any = (vs ?? []).find((x: any) => x.id === variantId) ?? (vs ?? [])[0];
     const { error } = await supabase.from("collection_items").insert({
-      collection_id: active.id, card_id: h.id, status: "wishlist", quantity: 1, condition: WUNSCH_ZUSTAND, language: REGION_LANG[h.region] ?? "de", is_graded: false,
+      collection_id: active.id, card_id: h.id, status: "wishlist", quantity: 1, condition: WUNSCH_ZUSTAND, ...wunschStart(h.region, h.set_id), is_graded: false,
       variant_id: v?.id ?? null, finish: v?.finish ?? "non_holo", is_first_edition: v ? isFirstEd(v.subtype, v.stamps) : false, is_shadowless: v ? isShadowless(v.subtype) : false,
     });
     if (error) throw new Error(error.message);

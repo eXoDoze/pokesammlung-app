@@ -158,6 +158,13 @@ export function reverseAusblenden(v: { finish: string; cardmarket_product_id?: n
 // Sets, die es bei Cardmarket nur auf Englisch gibt (US-Promos). Für sie darf der Link nie nach Deutsch filtern,
 // sonst zeigt Cardmarket keine Angebote. Weitere Sets hier ergänzen (Set-Kennung wie in der Datenbank).
 export const ENGLISH_ONLY_SETS = new Set(["np", "basep"]);
+// Europäische Sets ohne deutschen Druck (TCGdex und Sprachliste von elitefourum stimmen überein, geprüft 01.01.2027)
+const OHNE_DEUTSCH = new Set([...ENGLISH_ONLY_SETS, "base4", "gym1", "gym2", "si1", "lc", "bog", "ex5", "ex5.5", "ex7", "ru1", "fut2020", "miscp"]);
+// Neue Wünsche: europäische Karten immer auf Deutsch UND Englisch, sofern es beides gibt; sonst die Sprache der Region
+export function wunschStart(region: string | null | undefined, setId: string | null | undefined): { language: string; wunsch_sprachen: string[] | null } {
+  if ((region ?? "international") !== "international") return { language: langsForRegion(region)[0], wunsch_sprachen: null };
+  return setId && OHNE_DEUTSCH.has(setId) ? { language: "en", wunsch_sprachen: null } : { language: "de", wunsch_sprachen: ["de", "en"] };
+}
 export const cmLanguage = (setId: string | null | undefined, code: string) => (setId && ENGLISH_ONLY_SETS.has(setId) ? "en" : code);
 
 // Neue Wünsche: gesucht wird mindestens dieser Zustand (Good oder besser); lässt sich je Wunsch ändern

@@ -2,11 +2,11 @@ import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import type { Item } from "../lib/data";
-import { cardName, isFirstEd, isShadowless, langsForRegion } from "../lib/labels";
+import { cardName, isFirstEd, isShadowless, wunschStart } from "../lib/labels";
 import { supabase } from "../lib/supabase";
 import { Btn, Sub, Thumb, Txt } from "./ui";
 
-type Ausgabe = { id: string; number: string | null; name_en: string | null; name_de: string | null; name_ja: string | null; name_ko: string | null; name_zh: string | null; image_url: string | null; set_name: string; region: string };
+type Ausgabe = { id: string; number: string | null; name_en: string | null; name_de: string | null; name_ja: string | null; name_ko: string | null; name_zh: string | null; image_url: string | null; set_id: string; set_name: string; region: string };
 const NAME: Record<string, string> = { international: "Deutsch/Englisch …", japan: "Japanisch", korea: "Koreanisch", china: "Chinesisch" };
 
 // Japanische und europäische Karten sind bei Cardmarket getrennte Produkte: die andere Ausgabe kommt als eigener Wunsch dazu.
@@ -34,7 +34,7 @@ export function AndereAusgaben({ item }: { item: Item }) {
     const { data: vs, error: e1 } = await supabase.from("card_variants").select("id,finish,subtype,stamps,cardmarket_product_id").eq("card_id", a.id);
     const l = ((vs ?? []) as any[]).filter((x) => x.cardmarket_product_id), v = l.find((x) => x.finish === item.finish) ?? l[0] ?? (vs ?? [])[0];
     const { data, error } = e1 ? { data: null, error: e1 } : await supabase.from("collection_items").insert({
-      collection_id: item.collection_id, card_id: a.id, status: "wishlist", quantity: 1, condition: item.condition, language: langsForRegion(a.region)[0], is_graded: false,
+      collection_id: item.collection_id, card_id: a.id, status: "wishlist", quantity: 1, condition: item.condition, ...wunschStart(a.region, a.set_id), is_graded: false,
       variant_id: v?.id ?? null, finish: v?.finish ?? "non_holo", is_first_edition: v ? isFirstEd(v.subtype, v.stamps) : false, is_shadowless: v ? isShadowless(v.subtype) : false,
     }).select("id").single();
     setBusy(null);
