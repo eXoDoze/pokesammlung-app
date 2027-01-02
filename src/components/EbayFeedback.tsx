@@ -35,6 +35,7 @@ export function EbayFeedback({ r, onFertig }: { r: EbayAngebot; onFertig: (grund
       <Row>{(r.art.startsWith("ebay") ? GRUENDE : GRUENDE_CM).map(([k, l]) => <Chip key={k} label={l} on={grund === k} onPress={() => setGrund(k)} />)}</Row>
       {grund ? <Field label="Genauer beschreiben (freiwillig)" value={notiz} onChangeText={(x) => setNotiz(x.slice(0, 500))} placeholder={r.art.startsWith("ebay") ? "z. B. ist italienisch" : "z. B. schon verkauft"} /> : null}
       {grund ? <Sub>{grund === "gut" ? "Das Angebot bleibt in der Liste." : r.art.startsWith("ebay") ? "Das Angebot verschwindet und wird nicht noch einmal gemeldet." : "Die Meldung verschwindet. Du hörst erst wieder davon, wenn es mindestens 10 % günstiger wird."}</Sub> : null}
+      <Sub>Dein Feedback wird jeden Abend ausgewertet und verbessert nur deine eigenen Angebote.</Sub>
       {err ? <Sub style={{ color: "#fb7185" }}>{err}</Sub> : null}
       {grund ? <Btn title="Feedback speichern" onPress={senden} busy={busy} /> : null}
     </View>

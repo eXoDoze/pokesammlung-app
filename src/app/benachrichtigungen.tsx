@@ -42,13 +42,17 @@ export default function Benachrichtigungen() {
   const [fbOffen, setFbOffen] = useState<string | null>(null); // Angebot, zu dem gerade Feedback gegeben wird
   const [gelobt, setGelobt] = useState<string[]>([]);
 
+  const [lernOffen, setLernOffen] = useState(false);
+  const [lernen, setLernen] = useState<{ id: number; am: string; feedback: number; zusammenfassung: string }[]>([]); // Auswertungen des eigenen Feedbacks
   const laden = useCallback(async () => {
     if (!nutzer) return;
     setBusy(true);
-    const [m, s] = await Promise.all([
+    const [m, s, a] = await Promise.all([
       supabase.from("benachrichtigungen").select("*, collection_items(condition,language,finish,is_first_edition,variant_id,cards(set_id,cardmarket_url,card_variants(id,finish,subtype,stamps,cardmarket_product_id,cm_version,version_name)))").order("created_at", { ascending: false }).limit(300),
       supabase.from("benachrichtigung_einstellungen").select("*").eq("user_id", nutzer).maybeSingle(),
+      supabase.from("schnaeppchen_auswertungen").select("id,am,feedback,zusammenfassung").eq("user_id", nutzer).order("am", { ascending: false }).limit(5),
     ]);
+    if (!a.error) setLernen((a.data ?? []) as any);
     setFehler(m.error ? `Laden hat nicht geklappt: ${m.error.message}` : "");
     if (!m.error) {
       const l = (m.data ?? []) as any as Meldung[], ids = [...new Set(l.filter((r) => !r.sealed_id && r.product_id).map((r) => Number(r.product_id)))].slice(0, 200);
@@ -110,7 +114,7 @@ export default function Benachrichtigungen() {
             </Row>
             {neu > 0 && <Btn kind="ghost" title={`Alle als gelesen markieren (${neu})`} onPress={() => gelesen(rows.filter((r) => !r.gelesen_am).map((r) => r.id))} />}
             <AufklappBox>
-              <AufklappZeile title="Einstellungen" sub="Wovon möchtest du benachrichtigt werden?" open={offen} onPress={() => setOffen(!offen)} last />
+              <AufklappZeile title="Einstellungen" sub="Wovon möchtest du benachrichtigt werden?" open={offen} onPress={() => setOffen(!offen)} />
               {offen && (
                 <View style={{ padding: 16 }}>
                   <Txt bold>eBay-Angebote für die Wunschliste</Txt>
@@ -130,6 +134,13 @@ export default function Benachrichtigungen() {
                     </View>
                   )}
                   <Btn title="Speichern" onPress={speichern} busy={speichert} />
+                </View>
+              )}
+              <AufklappZeile title="Das bewirkt dein Feedback" sub="Wird jeden Abend ausgewertet und gilt nur für dich" open={lernOffen} onPress={() => setLernOffen(!lernOffen)} last />
+              {lernOffen && (
+                <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 10 }}>
+                  {lernen.length ? lernen.map((l) => <View key={l.id}><Txt bold>{wann(l.am)} · {l.feedback} {l.feedback === 1 ? "Rückmeldung" : "Rückmeldungen"}</Txt><Sub>{l.zusammenfassung}</Sub></View>)
+                    : <Sub>Noch keine Auswertung. Bewerte Angebote über „Feedback geben“, dann passen die nächsten besser zu dir.</Sub>}
                 </View>
               )}
             </AufklappBox>
